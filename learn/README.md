@@ -43,10 +43,11 @@ scaffold; F asks for a typed Latin name with no scaffold. Search matches names
 and taxonomy plus the meanings of a bird's etymology parts; results show the
 matching element and text and list the matching element entries. Search, card
 views and grading require a stored login and a reachable Worker. The browser
-client has the L card, search, the look-ahead timeline, history/redo and thin
-E/R/C/F forms; the card-face design pass, the session drawer and the reader
-are next. V cards and hints are deferred. There are 117 Python tests (three
-live Worker tests skip unless configured) and 105 Worker tests.
+client has the L card, search, session creation, the look-ahead timeline,
+history/redo and thin E/R/C/F forms; the card-face design pass, the session
+drawer, card runs and the reader are next. V cards and hints are deferred.
+There are 117 Python tests (three live Worker tests skip unless configured) and
+105 Worker tests.
 
 ## Progress Worker
 

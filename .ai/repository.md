@@ -71,9 +71,9 @@ Workflows: `cmake --workflow --preset data|book`; help:
   predates the v2 `users.json` and must be redeployed before the v2 accounts
   file is uploaded.
 - **Python CLI:** 117 tests (3 live Worker tests skip unless configured).
-- **Browser:** shell, L card, search results/panel, fixed-centre look-ahead,
-  history/redo and thin E/R/C/F forms. Pending: card-face design, session
-  drawer and create flows, settings, reader.
+- **Browser:** shell, L card, search results/panel, session creation from the
+  search, fixed-centre look-ahead, history/redo and thin E/R/C/F forms.
+  Pending: card-face design, session drawer, card runs, settings, reader.
 - **Illustrations:** 565/565 generated and uploaded to local and remote R2.
   The public media route is in the new Worker, so remote serving waits for the
   deployment.

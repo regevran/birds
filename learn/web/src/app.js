@@ -137,7 +137,8 @@ function factline(view) {
 
 function renderSession({ shift = 0 } = {}) {
   const view = state.view;
-  const name = view?.session?.name ?? "default";
+  const session = view?.session;
+  const name = session?.name || session?.session_id || "default";
   $(".session-name").textContent = name;
   $("#context-source").textContent = name;
   const percent = view?.session?.percent_completed ?? 0;
@@ -685,6 +686,39 @@ function clearSearch() {
 function renderEmptySearch() {
   $("#results").innerHTML = `<div class="results-empty">Type to search birds.</div>`;
   $("#panel").innerHTML = "";
+  updateQueryActions();
+}
+
+function updateQueryActions() {
+  const button = $("#q-session");
+  if (button) {
+    button.disabled = state.search.query.trim() === "";
+  }
+}
+
+let creatingSession = false;
+
+async function createSessionFromSearch(text) {
+  const query = String(text ?? "").trim();
+  if (!query || creatingSession) {
+    return;
+  }
+  creatingSession = true;
+  clearStatus();
+  try {
+    const result = await api("/app/sessions", {
+      method: "POST",
+      body: { filter: { search: query } },
+    });
+    state.sessionId = result.session.session_id;
+    localStorage.setItem(SESSION_KEY, state.sessionId);
+    await loadSession();
+    showStatus(`Session created from “${query}”.`);
+  } catch (error) {
+    showStatus(error.message);
+  } finally {
+    creatingSession = false;
+  }
 }
 
 function onSearchInput(event) {
@@ -719,6 +753,7 @@ async function runSearch(query) {
     state.selectedToken = state.search.selected?.tokens?.[0] ?? null;
     renderResults();
     renderPanel();
+    updateQueryActions();
   } catch (error) {
     if (request === state.searchRequest) {
       showStatus(error.message);
@@ -893,7 +928,7 @@ function renderPanel() {
           <button class="create-btn" type="button" disabled style="--type: var(--t-R)"><span class="dot"></span>Recognize</button>
           <button class="create-btn" type="button" disabled style="--type: var(--t-C)"><span class="dot"></span>Construct</button>
           <button class="create-btn" type="button" disabled style="--type: var(--t-F)"><span class="dot"></span>Produce</button>
-          <button class="create-btn" type="button" disabled><span class="dot dot--neutral"></span>Session</button>
+          <button class="create-btn create-btn--session" type="button" ${selected ? "" : "disabled"}><span class="dot dot--neutral"></span>Session</button>
         </div>
       </div>
     </div>
@@ -906,6 +941,11 @@ function renderPanel() {
       renderPanel();
     });
   }
+  panel.querySelector(".create-btn--session").addEventListener("click", () => {
+    if (selected) {
+      createSessionFromSearch(selected.text);
+    }
+  });
 }
 
 function applyAnswer(result, submitted) {
@@ -961,6 +1001,12 @@ async function boot() {
     }
   });
   $("#search-clear").addEventListener("click", clearSearch);
+  $("#q-session").addEventListener("click", () => {
+    const query = state.search.query.trim();
+    if (query) {
+      createSessionFromSearch(query);
+    }
+  });
   if (!getToken()) {
     showStatus("No token. Set localStorage['birds.token'] and reload.");
     return;

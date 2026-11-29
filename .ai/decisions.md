@@ -60,9 +60,9 @@ in the canonical files; superseded drafts are in git history.
 - Browser media: no image binaries in git. The set is generated from the
   pinned CC BY 4.0 source, resized to 512 px WebP and served by a public
   Worker route. The footer carries one linked credit line.
-- Scope: the CLI covers L/E/R/C/F. The browser has L, search, the timeline,
-  history/redo and thin E/R/C/F forms; E/R/C/F face design, the session drawer
-  and create flows remain.
+- Scope: the CLI covers L/E/R/C/F. The browser has L, search, session creation
+  from the search, the timeline, history/redo and thin E/R/C/F forms; E/R/C/F
+  face design, the session drawer and card runs remain.
 - Client and Worker share one version; deploy together.
 
 ## Storage and accounts

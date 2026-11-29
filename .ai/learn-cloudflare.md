@@ -68,8 +68,8 @@ A stale write is `412`; the client reloads.
 - Python: `foundation/cloud.py` (`login`, `CloudFiles`, `CloudApp`);
   credentials `~/.birds_trainer.json`; selected session
   `~/.birds_trainer_state.json`.
-- Browser: `learn/web`, same `/app`; L, search, timeline, history/redo and
-  thin E/R/C/F forms.
+- Browser: `learn/web`, same `/app`; L, search, session creation, timeline,
+  history/redo and thin E/R/C/F forms.
 - Node tests: `learn-worker-test` (105) with an in-memory R2 binding. Python:
   117 tests; live Worker tests use local `wrangler dev` and skip without
   `BIRDS_TEST_*`.

@@ -1,9 +1,9 @@
 # Browser UI
 
-Status (2026-11-26): implemented — shell, L card, search results and panel,
-fixed-centre look-ahead timeline, history/redo, thin E/R/C/F forms. Pending —
-E/R/C/F face design, session drawer and create flows, settings, help, reader.
-Desktop only.
+Status (2026-11-29): implemented — shell, L card, search results and panel,
+fixed-centre look-ahead timeline, history/redo, thin E/R/C/F forms, session
+creation from the search. Pending — E/R/C/F face design, session drawer
+(switch/rename/delete), card runs, settings, help, reader. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.
@@ -62,8 +62,10 @@ mocks in `learn/design/`. Type colours are provisional.
 
 ## Sessions
 
-- Created from a search scope; names are unique, duplicate criteria allowed.
-- `default` always exists and is protected.
+- Created from a search scope; the `Session` action at the search level creates
+  an unnamed session, selects it and loads it. The panel's `Session` action
+  uses the selected part. Names are unique; duplicate criteria are allowed.
+- `default` always exists and is protected. An unnamed session shows its id.
 - The selected session is browser-local; switching goes to the current card.
 - Active cap comes from the session (default 7); shown, not editable.
 - Drawer sort: name and last visited, each toggling direction; `default` first.
@@ -80,8 +82,9 @@ mocks in `learn/design/`. Type colours are provisional.
   grid pinned at the bottom, full-height illustration at the right. No panel
   scroll; parts wrap.
 - Query actions bind to the executed query; token actions bind to the selected
-  token. Session filters are identity-only; a meaning-only search can run
-  cards but not create a session.
+  token. Only `Session` is wired; the card actions await card runs. Session
+  filters are identity-only; a meaning-only search can run cards but not
+  create a session.
 - Card runs use the card-run filter (E split parts; R/C/F Hebrew), show
   skipped birds and the reason, and never change session state.
 
@@ -92,5 +95,6 @@ after reload or tab close.
 
 ## Open
 
-- E/R/C/F faces; session drawer; create-or-switch; settings and help; error
-  surfaces; reader; manual list building; live search vs Enter.
+- E/R/C/F faces; session drawer; card runs from search results;
+  create-or-switch; settings and help; error surfaces; reader; manual list
+  building; live search vs Enter.
