@@ -18,7 +18,7 @@
 [x] History navigation UI: back/forward over completed cards, return to current, redo (phase 4)
 [x] Look-ahead timeline: 3 history + fixed lens + 3 future, collapse to icon
 [ ] Design the E/R/C/F card faces (thin functional forms exist)
-[ ] Session drawer
+[x] Session drawer
 [ ] Split the search box result - add elements-parts to the right-bottom area
 [x] Wire the search actions: Session creation
 [-] Card runs from arbitrary search results

@@ -2,8 +2,8 @@
 
 Status (2026-11-29): implemented — shell, L card, search results and panel,
 fixed-centre look-ahead timeline, history/redo, thin E/R/C/F forms, session
-creation from the search. Pending — E/R/C/F face design, session drawer
-(switch/rename/delete), card runs, settings, help, reader. Desktop only.
+creation from the search, session drawer (switch/rename/delete). Pending —
+E/R/C/F face design, card runs, settings, help, reader. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.
@@ -21,9 +21,13 @@ mocks in `learn/design/`. Type colours are provisional.
   browser-local. The learning area is self-contained.
 - Session bar: the selected session and the drawer trigger. Progress is in the
   context line at its right end.
-- Drawer (pending): at most one row open; an open row observes before
-  switching; the current row is marked. `default` is protected; deleting the
-  selected session falls back to it.
+- Drawer: overlay with scrim; resizable 360–880 px; sort by name or last
+  visited; one row open, the current row on opening. The open row shows
+  `created from` (the Worker's `created_from`), created, last visited and
+  active cap, plus `Switch to` (not on the current row), inline Rename and
+  inline-confirmed Delete. `default` is protected. Deleting the selected
+  session falls back to `default` and says so. Unnamed rows show the last four
+  id characters; the session bar keeps the full id.
 
 ## Card face
 

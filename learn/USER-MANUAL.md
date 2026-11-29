@@ -17,6 +17,7 @@ Examples:
 - `Passeriformes` — the order.
 
 `default` holds every bird you can practise. It cannot be renamed or deleted.
+Open `Sessions` to switch, rename or delete.
 
 Each bird has a fixed card order:
 

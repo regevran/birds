@@ -8,6 +8,7 @@ const MEDIA_VERSION =
   document.querySelector('meta[name="birds-media-version"]')?.content || "v1";
 const TOKEN_KEY = "birds.token";
 const SESSION_KEY = "birds.session";
+const DRAWER_SORT_KEY = "birds.drawerSort";
 const LOOKAHEAD = 7;
 
 const CARD_NAMES = {
@@ -25,6 +26,12 @@ const state = {
   frontier: 0,
   cursor: 0,
   lookaheadCollapsed: false,
+  sessions: [],
+  drawerOpen: false,
+  drawerRow: null,
+  drawerSort: { key: "name", dir: "asc" },
+  renamingId: null,
+  confirmDeleteId: null,
   search: { query: "", birds: [], elements: [], selected: null },
   selectedToken: null,
   searchRequest: 0,
@@ -984,6 +991,346 @@ async function next() {
   }
 }
 
+function readDrawerSort() {
+  try {
+    const value = JSON.parse(localStorage.getItem(DRAWER_SORT_KEY));
+    if (
+      (value?.key === "name" || value?.key === "visited") &&
+      (value?.dir === "asc" || value?.dir === "desc")
+    ) {
+      return value;
+    }
+  } catch {
+    // ignore malformed storage
+  }
+  return { key: "name", dir: "asc" };
+}
+
+function saveDrawerSort() {
+  localStorage.setItem(DRAWER_SORT_KEY, JSON.stringify(state.drawerSort));
+}
+
+function formatDate(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return (
+    `${date.getFullYear()}-` +
+    `${String(date.getMonth() + 1).padStart(2, "0")}-` +
+    `${String(date.getDate()).padStart(2, "0")}`
+  );
+}
+
+function formatVisited(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  const days = Math.floor((Date.now() - date.getTime()) / 86400000);
+  if (days <= 0) {
+    return "today";
+  }
+  if (days === 1) {
+    return "yesterday";
+  }
+  if (days < 30) {
+    return `${days} days ago`;
+  }
+  return formatDate(iso);
+}
+
+function orderedSessions() {
+  const pinned = state.sessions.find((session) => session.session_id === "default");
+  const rest = state.sessions.filter((session) => session.session_id !== "default");
+  const named = rest.filter((session) => session.name);
+  const unnamed = rest.filter((session) => !session.name);
+  const sign = state.drawerSort.dir === "asc" ? 1 : -1;
+  const compare = (a, b) => {
+    if (state.drawerSort.key === "name") {
+      const av = (a.name ?? a.session_id).toLowerCase();
+      const bv = (b.name ?? b.session_id).toLowerCase();
+      return av.localeCompare(bv) * sign;
+    }
+    const av = new Date(a.updated_at ?? 0).getTime();
+    const bv = new Date(b.updated_at ?? 0).getTime();
+    return (av - bv) * sign;
+  };
+  named.sort(compare);
+  unnamed.sort(compare);
+  return [...(pinned ? [pinned] : []), ...named, ...unnamed];
+}
+
+function sessionRow(session) {
+  const id = session.session_id;
+  const current = id === state.sessionId;
+  const isDefault = id === "default";
+  const open = state.drawerRow === id;
+  const unnamed = !session.name;
+  const label = unnamed
+    ? `unnamed<span class="sid">${escapeHtml(id.slice(-4))}</span>`
+    : escapeHtml(session.name);
+  const completed = session.status === "completed";
+  const meta = completed
+    ? "completed"
+    : `${session.percent_completed ?? 0}%`;
+  const details = !open
+    ? ""
+    : `<div class="srow-details">
+        <div class="facts">
+          <span class="fact"><span class="k">created from</span><span class="v">${escapeHtml(session.created_from ?? "—")}</span></span>
+          <span class="fact"><span class="k">created</span><span class="v">${formatDate(session.created_at)}</span></span>
+          <span class="fact"><span class="k">last visited</span><span class="v">${formatVisited(session.updated_at)}</span></span>
+          <span class="fact"><span class="k">active cap</span><span class="v">${session.active_cap ?? "—"}</span></span>
+        </div>
+        ${rowActions(session, current, isDefault)}
+      </div>`;
+  return `
+    <div class="srow${current ? " current" : ""}${unnamed ? " untitled" : ""}${open ? " open" : ""}" data-id="${escapeHtml(id)}">
+      <button class="srow-top" type="button" aria-expanded="${open}">
+        <span class="srow-name"><span class="sname">${label}</span>${current ? '<span class="tag">current</span>' : ""}</span>
+        <span class="smeta${completed ? " completed" : ""}">${meta}</span>
+        <span class="chev">${open ? "▾" : "▸"}</span>
+      </button>
+      ${details}
+    </div>`;
+}
+
+function rowActions(session, current, isDefault) {
+  const id = session.session_id;
+  if (state.confirmDeleteId === id) {
+    return `<div class="delete-confirm">
+      <span class="current-note">${current ? "Delete and switch to default?" : "Delete this session?"}</span>
+      <button class="action-switch" type="button" data-action="confirm-delete">Delete</button>
+      <button class="action" type="button" data-action="cancel-delete">Cancel</button>
+    </div>`;
+  }
+  if (state.renamingId === id) {
+    return `<div class="rename-row">
+      <input class="rename-input" id="rename-input" type="text" value="${escapeHtml(session.name ?? "")}" placeholder="Session name" autocomplete="off">
+      <button class="action-switch" type="button" data-action="save-rename">Save</button>
+      <button class="action" type="button" data-action="cancel-rename">Cancel</button>
+    </div>`;
+  }
+  const buttons = [];
+  if (!current) {
+    buttons.push('<button class="action-switch" type="button" data-action="switch">Switch to</button>');
+  }
+  if (isDefault) {
+    buttons.push('<span class="protected-note">protected</span>');
+  } else {
+    buttons.push('<button class="action" type="button" data-action="rename">Rename</button>');
+    buttons.push('<button class="action" type="button" data-action="delete">Delete</button>');
+  }
+  return `<div class="srow-actions">${buttons.join("")}</div>`;
+}
+
+function updateSortUI() {
+  for (const [id, key] of [
+    ["sort-name", "name"],
+    ["sort-visited", "visited"],
+  ]) {
+    const button = $(`#${id}`);
+    if (!button) {
+      continue;
+    }
+    const active = state.drawerSort.key === key;
+    button.classList.toggle("active", active);
+    for (const arrow of button.querySelectorAll("[data-dir]")) {
+      arrow.classList.toggle(
+        "on",
+        active && arrow.dataset.dir === state.drawerSort.dir,
+      );
+    }
+  }
+}
+
+function toggleDrawerSort(key) {
+  if (state.drawerSort.key === key) {
+    state.drawerSort.dir = state.drawerSort.dir === "asc" ? "desc" : "asc";
+  } else {
+    state.drawerSort = { key, dir: key === "name" ? "asc" : "desc" };
+  }
+  saveDrawerSort();
+  renderDrawer();
+}
+
+function renderDrawer() {
+  const list = $("#drawer-list");
+  if (!list) {
+    return;
+  }
+  const sessions = orderedSessions();
+  list.innerHTML =
+    sessions.length === 0
+      ? '<div class="drawer-empty">No sessions.</div>'
+      : sessions.map(sessionRow).join("");
+  updateSortUI();
+  for (const button of list.querySelectorAll(".srow-top")) {
+    button.addEventListener("click", () => {
+      const id = button.closest(".srow")?.dataset.id;
+      if (!id) {
+        return;
+      }
+      state.drawerRow = state.drawerRow === id ? null : id;
+      state.renamingId = null;
+      state.confirmDeleteId = null;
+      renderDrawer();
+      const top = [...list.querySelectorAll(".srow-top")].find(
+        (candidate) => candidate.closest(".srow")?.dataset.id === state.drawerRow,
+      );
+      top?.focus();
+    });
+  }
+  for (const button of list.querySelectorAll("[data-action]")) {
+    button.addEventListener("click", () => {
+      const id = button.closest(".srow")?.dataset.id;
+      if (id) {
+        handleRowAction(id, button.dataset.action);
+      }
+    });
+  }
+  const rename = list.querySelector("#rename-input");
+  if (rename) {
+    rename.focus();
+    rename.select();
+    rename.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = rename.closest(".srow")?.dataset.id;
+        if (id) {
+          saveRename(id);
+        }
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        state.renamingId = null;
+        renderDrawer();
+      }
+    });
+  }
+}
+
+async function refreshSessions() {
+  const { sessions } = await api("/app/sessions");
+  state.sessions = sessions;
+}
+
+async function openDrawer() {
+  if (state.drawerOpen) {
+    return;
+  }
+  state.drawerOpen = true;
+  state.renamingId = null;
+  state.confirmDeleteId = null;
+  $("#session-drawer").hidden = false;
+  $("#drawer-scrim").hidden = false;
+  $("#session-switch").setAttribute("aria-expanded", "true");
+  $("#drawer-list").innerHTML =
+    '<div class="drawer-empty">Loading sessions…</div>';
+  try {
+    await refreshSessions();
+    state.drawerRow = state.sessionId;
+    renderDrawer();
+    const target =
+      $("#drawer-list .srow.current .srow-top") ?? $("#drawer-close");
+    target?.focus();
+  } catch (error) {
+    $("#drawer-list").innerHTML =
+      '<div class="drawer-empty">Could not load sessions.</div>';
+    showStatus(error.message);
+  }
+}
+
+function closeDrawer() {
+  if (!state.drawerOpen) {
+    return;
+  }
+  state.drawerOpen = false;
+  state.renamingId = null;
+  state.confirmDeleteId = null;
+  $("#session-drawer").hidden = true;
+  $("#drawer-scrim").hidden = true;
+  $("#session-switch").setAttribute("aria-expanded", "false");
+  $("#session-switch").focus();
+}
+
+async function switchSession(id) {
+  if (id !== state.sessionId) {
+    state.sessionId = id;
+    localStorage.setItem(SESSION_KEY, id);
+  }
+  try {
+    await loadSession();
+  } catch (error) {
+    showStatus(error.message);
+  } finally {
+    closeDrawer();
+  }
+}
+
+async function saveRename(id) {
+  const input = $("#rename-input");
+  const name = input ? input.value.trim() : "";
+  try {
+    await api(`/app/sessions/${encodeURIComponent(id)}/rename`, {
+      method: "POST",
+      body: { name: name || null },
+    });
+    state.renamingId = null;
+    if (id === state.sessionId) {
+      await loadSession();
+    }
+    await refreshSessions();
+    renderDrawer();
+  } catch (error) {
+    showStatus(error.message);
+  }
+}
+
+async function deleteSession(id) {
+  try {
+    await api(`/app/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+    state.confirmDeleteId = null;
+    if (id === state.sessionId) {
+      state.sessionId = "default";
+      localStorage.setItem(SESSION_KEY, "default");
+      await loadSession();
+      showStatus("Session deleted; switched to default.");
+    }
+    await refreshSessions();
+    state.drawerRow = state.sessionId;
+    renderDrawer();
+  } catch (error) {
+    showStatus(error.message);
+  }
+}
+
+async function handleRowAction(id, action) {
+  if (action === "switch") {
+    await switchSession(id);
+  } else if (action === "rename") {
+    state.renamingId = id;
+    state.confirmDeleteId = null;
+    renderDrawer();
+  } else if (action === "delete") {
+    state.confirmDeleteId = id;
+    state.renamingId = null;
+    renderDrawer();
+  } else if (action === "cancel-delete") {
+    state.confirmDeleteId = null;
+    renderDrawer();
+  } else if (action === "cancel-rename") {
+    state.renamingId = null;
+    renderDrawer();
+  } else if (action === "confirm-delete") {
+    await deleteSession(id);
+  } else if (action === "save-rename") {
+    await saveRename(id);
+  }
+}
+
 async function loadSession() {
   state.view = await api(
     `/app/sessions/${encodeURIComponent(state.sessionId)}?lookahead=${LOOKAHEAD}`,
@@ -993,6 +1340,7 @@ async function loadSession() {
 }
 
 async function boot() {
+  state.drawerSort = readDrawerSort();
   renderEmptySearch();
   $("#search-input").addEventListener("input", onSearchInput);
   $("#search-input").addEventListener("keydown", (event) => {
@@ -1007,6 +1355,54 @@ async function boot() {
       createSessionFromSearch(query);
     }
   });
+  $("#session-switch").addEventListener("click", () => {
+    if (state.drawerOpen) {
+      closeDrawer();
+    } else {
+      openDrawer();
+    }
+  });
+  $("#drawer-close").addEventListener("click", closeDrawer);
+  $("#drawer-scrim").addEventListener("click", closeDrawer);
+  $("#sort-name").addEventListener("click", () => toggleDrawerSort("name"));
+  $("#sort-visited").addEventListener("click", () => toggleDrawerSort("visited"));
+  document.addEventListener("keydown", (event) => {
+    if (!state.drawerOpen || event.key !== "Escape") {
+      return;
+    }
+    if (state.confirmDeleteId) {
+      state.confirmDeleteId = null;
+      renderDrawer();
+      return;
+    }
+    closeDrawer();
+  });
+  let drag = null;
+  const drawer = $("#session-drawer");
+  const grip = $("#drawer-grip");
+  grip.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    drag = {
+      startX: event.clientX,
+      width: drawer.getBoundingClientRect().width,
+    };
+    grip.setPointerCapture?.(event.pointerId);
+  });
+  window.addEventListener("pointermove", (event) => {
+    if (!drag) {
+      return;
+    }
+    const width = Math.max(
+      360,
+      Math.min(880, drag.width + event.clientX - drag.startX),
+    );
+    drawer.style.width = `${width}px`;
+  });
+  const endDrag = () => {
+    drag = null;
+  };
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
   if (!getToken()) {
     showStatus("No token. Set localStorage['birds.token'] and reload.");
     return;
