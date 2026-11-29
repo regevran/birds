@@ -5,6 +5,7 @@ import { catalog } from "../src/trainer/dataset.js";
 import {
   activeCapOf,
   activeCount,
+  advanceView,
   assertCurrent,
   classifyCard,
   completionPercent,
@@ -13,12 +14,11 @@ import {
   createSession,
   currentCard,
   formatCreatedFrom,
-  historyView,
   markRetry,
   matchesFilter,
   redo,
   refill,
-  sessionView,
+  windowView,
 } from "../src/trainer/scheduler.js";
 
 const NOW = () => new Date("2026-11-22T12:00:00Z");
@@ -189,28 +189,117 @@ test("filters use status categories and AND semantics", () => {
   );
 });
 
-test("session views expose the current card and a safe lookahead", () => {
+test("a default window exposes the current card", () => {
   const { profile: owner, session } = sessionFor(
     "acrocephalus-agricola",
     { settings: { active_cap: 1 } },
   );
-  const view = sessionView(catalog, owner, session);
-  assert.equal(view.current.uid, session.queue[0].uid);
-  assert.equal(view.current.type, session.queue[0].type);
-  assert.equal(view.current.card.card_type, session.queue[0].type);
+  const view = windowView(catalog, owner, session);
+  assert.equal(view.focus.uid, session.queue[0].uid);
+  assert.equal(view.focus.type, session.queue[0].type);
+  assert.equal(view.focus.list, "queue");
+  assert.equal(view.focus.position, 0);
+  assert.equal(view.focus.card.card_type, session.queue[0].type);
   assert.equal(
-    view.current.hebrew,
+    view.focus.hebrew,
     catalog.bird(session.queue[0].species_id).hebrew,
   );
-  assert.ok(view.lookahead.length <= 5);
-  for (const item of view.lookahead) {
-    assert.deepEqual(Object.keys(item).sort(), [
-      "hebrew",
-      "is_review",
-      "out_of_scope",
-      "type",
-    ]);
+});
+
+test("a window slices history plus queue around the focus", () => {
+  const { profile: owner, session } = sessionFor("acrocephalus-agricola");
+  isolate(session, ["L", "E", "R", "C", "F"]);
+
+  const view = windowView(catalog, owner, session);
+  assert.equal(view.focus.uid, session.queue[0].uid);
+  assert.equal(view.focus.list, "queue");
+  assert.equal(view.focus.position, 0);
+  assert.equal(view.focus.card.card_type, session.queue[0].type);
+  assert.deepEqual(
+    view.cards.map((card) => [card.list, card.position]),
+    [
+      ["queue", 0],
+      ["queue", 1],
+      ["queue", 2],
+      ["queue", 3],
+    ],
+  );
+
+  const second = windowView(catalog, owner, session, session.queue[1].uid);
+  assert.equal(second.focus.uid, session.queue[1].uid);
+  assert.equal(second.focus.list, "queue");
+  assert.equal(second.focus.position, 1);
+  assert.deepEqual(
+    second.cards.map((card) => [card.list, card.position]),
+    [
+      ["queue", 0],
+      ["queue", 1],
+      ["queue", 2],
+      ["queue", 3],
+      ["queue", 4],
+    ],
+  );
+});
+
+test("a history focus has three cards on each side", () => {
+  const { profile: owner, session } = sessionFor("acrocephalus-agricola");
+  isolate(session, ["L", "E", "R", "C", "F"]);
+  for (let index = 0; index < 3; index += 1) {
+    consume(catalog, owner, session, "advance");
   }
+
+  const view = windowView(catalog, owner, session, session.history[1].card.uid);
+  assert.equal(view.focus.list, "history");
+  assert.equal(view.focus.position, 1);
+  assert.deepEqual(
+    view.cards.map((card) => [card.list, card.position]),
+    [
+      ["history", 0],
+      ["history", 1],
+      ["history", 2],
+      ["queue", 0],
+      ["queue", 1],
+    ],
+  );
+});
+
+test("a consumed card moves to history but the window stays centred on it", () => {
+  const { profile: owner, session } = sessionFor("acrocephalus-agricola");
+  isolate(session, ["L", "E", "R", "C", "F"]);
+  const uid = session.queue[0].uid;
+
+  consume(catalog, owner, session, "advance");
+
+  const view = windowView(catalog, owner, session, uid);
+  assert.equal(view.focus.uid, uid);
+  assert.equal(view.focus.list, "history");
+  assert.equal(view.focus.position, 0);
+  assert.equal(view.cards[1].list, "queue");
+  assert.equal(view.cards[1].position, 0);
+});
+
+test("advance slides the focus without changing the session", () => {
+  const { profile: owner, session } = sessionFor("acrocephalus-agricola");
+  isolate(session, ["L", "E", "R", "C", "F"]);
+  const before = JSON.stringify(session);
+  const first = windowView(catalog, owner, session);
+
+  const next = advanceView(catalog, owner, session, first.focus.uid, 1);
+  assert.equal(next.focus.uid, session.queue[1].uid);
+  assert.equal(next.focus.list, "queue");
+  assert.equal(next.focus.position, 1);
+  assert.equal(JSON.stringify(session), before);
+
+  const back = advanceView(catalog, owner, session, next.focus.uid, -1);
+  assert.equal(back.focus.uid, first.focus.uid);
+
+  const far = advanceView(catalog, owner, session, first.focus.uid, 99);
+  assert.equal(far.focus.uid, session.queue.at(-1).uid);
+
+  assert.throws(
+    () => advanceView(catalog, owner, session, "c_missing", 0),
+    /not in this session/,
+  );
 });
 
 test("completion percent follows learned birds", () => {
@@ -404,7 +493,7 @@ test("a session stores its origin and active cap", () => {
   });
   assert.equal(session.created_from, 'search "acro" · status: accidental');
   assert.equal(activeCapOf(session), 2);
-  const view = sessionView(catalog, owner, session);
+  const view = windowView(catalog, owner, session);
   assert.equal(
     view.session.created_from,
     'search "acro" · status: accidental',
@@ -422,7 +511,7 @@ test("the default session has no origin and the default cap", () => {
     now: NOW,
   });
   assert.equal(session.created_from, "");
-  assert.equal(sessionView(catalog, owner, session).session.created_from, null);
+  assert.equal(windowView(catalog, owner, session).session.created_from, null);
   assert.equal(activeCapOf(session), 7);
 });
 
@@ -485,26 +574,22 @@ test("a wrong redo truncates, pours cards back and retries", () => {
   assert.ok(!session.queue.some((card) => card.uid === redone));
 });
 
-test("history windows page backwards", () => {
+test("a history window carries the completed card and its result", () => {
   const { profile: owner, session } = sessionFor("acrocephalus-agricola");
   isolate(session, ["L", "E", "R", "C", "F"]);
   for (let index = 0; index < 3; index += 1) {
     consume(catalog, owner, session, "advance");
   }
-  const view = sessionView(catalog, owner, session);
+  const view = windowView(catalog, owner, session, session.history[1].card.uid);
   assert.equal(view.session.history_size, 3);
-  assert.equal(view.history_tail.length, 3);
-  for (const entry of view.history_tail) {
-    assert.equal(
-      entry.hebrew,
-      catalog.bird(entry.card.species_id).hebrew,
-    );
-  }
-  const page = historyView(catalog, session, { before: 2, limit: 1 });
-  assert.equal(page.start, 1);
-  assert.equal(page.end, 2);
-  assert.equal(page.entries.length, 1);
-  assert.equal(page.entries[0].index, 1);
-  assert.equal(page.entries[0].result, "advance");
-  assert.ok(page.entries[0].hebrew);
+  assert.equal(view.focus.list, "history");
+  assert.equal(view.focus.position, 1);
+  const focused = view.cards.find(
+    (card) => card.uid === session.history[1].card.uid,
+  );
+  assert.equal(focused.result, "advance");
+  assert.equal(
+    focused.hebrew,
+    catalog.bird(session.history[1].card.species_id).hebrew,
+  );
 });

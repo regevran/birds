@@ -12,14 +12,19 @@
 
 [x] Deploy the progress Worker - [details](.ai/learn-cloudflare.md)
 [ ] Deploy the v2 Worker, then wipe its leftover remote sessions and upload the v2 `users.json` with `learn-worker-users-deploy` (needs a remote login)
-[ ] Card views: add the fixed-head fields (English name, `family_he`, order, status) and English part glosses for C
+[ ] Card views: add the fixed-head fields to R/C/F and English part glosses for C (E now carries both)
+
+## CLI
+
+[ ] Migrate the Python CLI from the removed session routes to the `check`/`advance` window API
 
 ## Browser - [details](.ai/learn-reference.md#browser-ui-next)
 
 [x] History navigation UI: back/forward over completed cards, return to current, redo (phase 4)
-[x] Look-ahead timeline: 3 history + fixed lens + 3 future, collapse to icon
+[x] Worker-owned window navigation: `check` keeps the checked card as the centre; `advance` slides the window; no client cursor
+[x] Look-ahead timeline: 3 before + fixed lens + 3 after, collapse to icon
 [x] Design the E/R/C/F card faces (thin functional forms exist)
-[ ] Implement the designed card faces in the client - L done; E, R, C, F next
+[ ] Implement the designed card faces in the client - L, E done; R, C, F next
 [x] Session drawer
 [ ] Split the search box result - add elements-parts to the right-bottom area
 [ ] Keep Check pressable when the typed answer is incomplete (C scaffold and F line); allow partial submissions

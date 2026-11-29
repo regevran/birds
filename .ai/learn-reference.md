@@ -16,7 +16,7 @@ the etymology of Latin names. No timer; progress is saved and resumed.
 - **Session** — a saved timeline with its own filter.
 - **Pending** — ordered per-bird groups of cards not yet queued.
 - **Active chain** — the queued cards of one bird.
-- **Queue** — materialised unseen cards; `queue[0]` is the frontier.
+- **Queue** — materialised unseen cards; `queue[0]` is the current card.
 - **History** — completed cards in timeline order.
 - **Global counter** — one per consumed card (or wrong redo).
 
@@ -75,10 +75,9 @@ shows per-word marks. Hebrew/English grading is later.
 - Schema v2 only; no migration.
 - Rename changes the name only. Delete removes any non-`default`; a vanished
   selection falls back to `default`.
-- Two clients on one session see each other's progress. Answer uid
-  classification: frontier live, history redo, unseen non-frontier `409
-  not_current`, unknown `409 stale_card`; a stale write is `412`.
-- History is served in windows; the client holds the browsing cursor.
+- Two clients on one session see each other's progress; a stale write is
+  `412`. Worker-side check/redo mechanics and navigation are in
+  `learn-cloudflare.md`; endpoint shapes are in `learn/WORKER-API.md`.
 - Correct/advance redo records only. Wrong redo truncates after the card,
   pours invalidated cards back into their pending groups and re-applies the
   failure retry; everything after is unseen. Redo grading is a final attempt

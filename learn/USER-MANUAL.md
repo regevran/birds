@@ -40,7 +40,7 @@ A session is complete when every bird has finished its chain.
 | (C) | Construct | Type the Latin name with hints. |
 | (F) | Test | Type the Latin name. |
 
-- E always moves on. Its score is feedback.
+- E checks once and shows the score; Next moves on.
 - R/C/F: one retry, then the answer is shown.
 - A near miss shows the spelling and moves on.
 - F completes the bird.
@@ -71,7 +71,9 @@ Panel buttons: a card run from one part.
 The large card is the current one.
 Next moves the session forward; while reviewing completed cards it moves the
 review forward. Previous steps back through completed cards.
-The strip shows completed and planned cards and can also move between them.
+E shows its score on the card; Next then moves on.
+The strip shows three completed cards on each side and can move between
+completed cards and the current. Planned cards are shown but not opened.
 
 ## Progress
 

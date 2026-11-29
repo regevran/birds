@@ -2,7 +2,7 @@
  *
  * A session keeps three ordered structures:
  *   pending  per-bird groups of card specs not yet in the queue
- *   queue    materialised unseen cards; queue[0] is the frontier
+ *   queue    materialised unseen cards; queue[0] is the current card
  *   history  completed cards in timeline order
  *
  * A live answer consumes queue[0] into history. A correct redo of a history
@@ -22,7 +22,6 @@ export const SCHEMA_VERSION = 2;
 export const APP_VERSION = "0.1.0";
 export const DEFAULT_SETTINGS = Object.freeze({
   active_cap: 7,
-  lookahead_target: 50,
   out_of_scope_reviews: true,
   show_bridge: true,
 });
@@ -37,8 +36,7 @@ export const DEFAULT_FILTER = Object.freeze({
 const CHAIN_WITH_PARTS = ["L", "E", "R", "C", "F"];
 const CHAIN_WITHOUT_PARTS = ["L", "R", "C", "F"];
 const FALLBACK = { R: "L", C: "R", F: "C" };
-const LOOKAHEAD = 5;
-const HISTORY_TAIL = 12;
+const WINDOW_SIDE = 3;
 
 export class SchedulerError extends Error {
   constructor(code, message) {
@@ -94,7 +92,6 @@ function normalizedSettings(settings = {}) {
   }
   return {
     active_cap: cap,
-    lookahead_target: Number(merged.lookahead_target) || 50,
     out_of_scope_reviews: Boolean(merged.out_of_scope_reviews),
     show_bridge: Boolean(merged.show_bridge),
   };
@@ -525,7 +522,7 @@ export function assertCurrent(session, cardUid) {
   return card;
 }
 
-/* Where does a submitted uid live? The answer endpoint decides from this,
+/* Where does a submitted uid live? The check endpoint decides from this,
  * never from a client-declared mode. */
 export function classifyCard(session, cardUid) {
   const current = currentCard(session);
@@ -656,88 +653,110 @@ export function cardFor(catalog, card) {
   );
 }
 
-export function lookahead(catalog, session, limit = LOOKAHEAD) {
-  return session.queue.slice(1, 1 + limit).map((card) => {
-    const bird = catalog.bird(card.species_id);
-    return {
-      type: card.type,
-      hebrew: bird.hebrew,
-      is_review: false,
-      out_of_scope: false,
-    };
-  });
-}
-
-function historyEntryView(catalog, entry, index) {
+function sessionMeta(profile, session) {
   return {
-    index,
-    result: entry.result,
-    at: entry.at,
-    uid: entry.card.uid,
-    type: entry.card.type,
-    hebrew: catalog.bird(entry.card.species_id).hebrew,
-    card: cardFor(catalog, entry.card),
-  };
-}
-
-export function historyView(
-  catalog,
-  session,
-  { before = session.history.length, limit = 20 } = {},
-) {
-  const end = Math.max(0, Math.min(session.history.length, before));
-  const start = Math.max(0, end - limit);
-  return {
-    start,
-    end,
+    session_id: session.session_id,
+    name: session.name,
+    status: session.status,
+    session_card_count: session.session_card_count,
+    percent_completed: completionPercent(session),
+    global_counter: profile.global_counter,
+    initial_pool_size: session.initial_pool_size,
+    pending_size: session.pending.length,
+    queue_size: session.queue.length,
     history_size: session.history.length,
-    entries: session.history
-      .slice(start, end)
-      .map((entry, offset) =>
-        historyEntryView(catalog, entry, start + offset),
-      ),
+    created_from: session.created_from || null,
+    active_cap: activeCapOf(session),
   };
 }
 
-export function sessionView(catalog, profile, session, limit = LOOKAHEAD) {
-  const card = currentCard(session);
+/* The session timeline is history followed by the queue. queue[0] is the
+ * current card; the window is a pure slice of this list around a card. */
+function sessionTimeline(session) {
+  const timeline = session.history.map((entry, position) => ({
+    list: "history",
+    position,
+    card: entry.card,
+    result: entry.result,
+  }));
+  for (let position = 0; position < session.queue.length; position += 1) {
+    timeline.push({
+      list: "queue",
+      position,
+      card: session.queue[position],
+      result: null,
+    });
+  }
+  return timeline;
+}
+
+function windowCard(catalog, item) {
   return {
-    session: {
-      session_id: session.session_id,
-      name: session.name,
-      status: session.status,
-      session_card_count: session.session_card_count,
-      percent_completed: completionPercent(session),
-      global_counter: profile.global_counter,
-      initial_pool_size: session.initial_pool_size,
-      pending_size: session.pending.length,
-      queue_size: session.queue.length,
-      history_size: session.history.length,
-      created_from: session.created_from || null,
-      active_cap: activeCapOf(session),
-    },
-    current: card
-      ? {
-          uid: card.uid,
-          type: card.type,
-          attempt: card.attempt,
-          retry: card.retry,
-          revealed: card.revealed,
-          hebrew: catalog.bird(card.species_id).hebrew,
-          card: cardFor(catalog, card),
-        }
-      : null,
-    lookahead: card ? lookahead(catalog, session, limit) : [],
-    history_tail: session.history
-      .slice(-HISTORY_TAIL)
-      .map((entry, offset) =>
-        historyEntryView(
-          catalog,
-          entry,
-          session.history.length - Math.min(HISTORY_TAIL, session.history.length) + offset,
-        ),
-      ),
+    list: item.list,
+    position: item.position,
+    uid: item.card.uid,
+    type: item.card.type,
+    hebrew: catalog.bird(item.card.species_id).hebrew,
+    result: item.result,
   };
 }
 
-export { LOOKAHEAD };
+function windowFocus(catalog, item) {
+  const card = item.card;
+  return {
+    list: item.list,
+    position: item.position,
+    uid: card.uid,
+    type: card.type,
+    attempt: card.attempt,
+    retry: card.retry,
+    revealed: card.revealed,
+    hebrew: catalog.bird(card.species_id).hebrew,
+    card: cardFor(catalog, card),
+  };
+}
+
+/* A window is H3 H2 H1 [focus] F1 F2 F3. It is built only by searching the
+ * requested card in history ++ queue; no session state is consulted beyond
+ * the two lists. A future card can be the focus. */
+export function windowView(catalog, profile, session, cardUid = null) {
+  const timeline = sessionTimeline(session);
+  let focusIndex;
+  if (cardUid) {
+    focusIndex = timeline.findIndex((item) => item.card.uid === cardUid);
+    if (focusIndex < 0) {
+      throw new SchedulerError(
+        "stale_card",
+        "the requested card is not in this session",
+      );
+    }
+  } else if (session.queue.length > 0) {
+    focusIndex = session.history.length;
+  } else {
+    return { session: sessionMeta(profile, session), focus: null, cards: [] };
+  }
+  const start = Math.max(0, focusIndex - WINDOW_SIDE);
+  const end = Math.min(timeline.length, focusIndex + WINDOW_SIDE + 1);
+  return {
+    session: sessionMeta(profile, session),
+    focus: windowFocus(catalog, timeline[focusIndex]),
+    cards: timeline
+      .slice(start, end)
+      .map((item) => windowCard(catalog, item)),
+  };
+}
+
+/* Pure navigation: move the focus delta cards along history ++ queue and
+ * return the window there. It never mutates the session. */
+export function advanceView(catalog, profile, session, cardUid, delta) {
+  const timeline = sessionTimeline(session);
+  const index = timeline.findIndex((item) => item.card.uid === cardUid);
+  if (index < 0) {
+    throw new SchedulerError(
+      "stale_card",
+      "the requested card is not in this session",
+    );
+  }
+  const target = Math.max(0, Math.min(timeline.length - 1, index + delta));
+  return windowView(catalog, profile, session, timeline[target].card.uid);
+}

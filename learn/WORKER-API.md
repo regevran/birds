@@ -161,12 +161,11 @@ Common status codes:
 | GET | `/app/sessions` | list sessions |
 | POST | `/app/sessions` | create a session |
 | POST | `/app/sessions/resolve` | resolve a name, id or id prefix |
-| GET | `/app/sessions/<id>` | read one session view |
-| GET | `/app/sessions/<id>/history?before=&limit=` | page completed cards |
+| GET | `/app/sessions/<id>` | read the window at the current card |
 | DELETE | `/app/sessions/<id>` | delete a non-default session |
-| POST | `/app/sessions/<id>/prepare` | refresh the session view |
 | POST | `/app/sessions/<id>/rename` | set or clear a session name |
-| POST | `/app/sessions/<id>/answer` | grade one session answer |
+| POST | `/app/sessions/<id>/check` | grade one session card; return its window |
+| POST | `/app/sessions/<id>/advance` | move the window focus along the timeline |
 | POST | `/app/birds` | search birds and etymology element meanings |
 | POST | `/app/cards` | build one stateless card view |
 | POST | `/app/cards/run` | filter search results for a card run |
@@ -348,7 +347,6 @@ curl -s "$BASE/app/profile" \
   "global_counter": 0,
   "settings": {
     "active_cap": 7,
-    "lookahead_target": 50,
     "out_of_scope_reviews": true,
     "show_bridge": true
   },
@@ -375,8 +373,8 @@ and can be deleted at any time.
 Which session a client is working on is client state, not Worker state; the
 CLI keeps it locally, the way git keeps the checked-out branch. Two clients may
 select different sessions, or the same session. In the latter case they see
-each other's progress. An answer for a card that is no longer current and is
-not in the session history returns `409 stale_card`.
+each other's progress. A check for a card that is in neither the history nor
+the queue returns `409 stale_card`.
 
 ### `GET /app/sessions`
 
@@ -498,7 +496,6 @@ Request fields:
 | `filter.statuses` | status categories; default regular + introduced |
 | `filter.search` | every word must match id/Latin/English/Hebrew/family/order |
 | `settings.active_cap` | maximum active birds; default 7 |
-| `settings.lookahead_target` | stored target; default 50 |
 | `settings.out_of_scope_reviews` | stored flag; default true |
 | `settings.show_bridge` | stored flag; default true |
 | `seed` | non-negative integer; makes the queue reproducible |
@@ -508,124 +505,9 @@ If no birds match, the response is `422 empty_pool`. A supplied name is
 trimmed and must be unique among the profile's sessions; a duplicate returns
 `409 session_name_taken`.
 
-Response `201` is a session view:
-
-```json
-{
-  "session": {
-    "session_id": "20261122-1831-3c34",
-    "name": "Demo",
-    "status": "active",
-    "session_card_count": 0,
-    "percent_completed": 0,
-    "global_counter": 0,
-    "initial_pool_size": 1,
-    "pending_size": 0,
-    "history_size": 0,
-    "queue_size": 5,
-    "created_from": "search \"acrocephalus-agricola\" · status: accidental",
-    "active_cap": 1
-  },
-  "current": {
-    "uid": "c_c5cfa622f7a5",
-    "type": "L",
-    "attempt": 1,
-    "retry": false,
-    "revealed": false,
-    "hebrew": "קנית אורז",
-    "card": {
-      "card_type": "L",
-      "species_id": "acrocephalus-agricola",
-      "latin": "Acrocephalus agricola",
-      "english": "Paddyfield warbler",
-      "hebrew": "קנית אורז",
-      "family": "Acrocephalidae",
-      "family_he": "קניתיים",
-      "order": "Passeriformes",
-      "status": "A",
-      "status_categories": ["accidental"],
-      "parts": [
-        {
-          "latin": "Acro",
-          "element_id": "acro",
-          "english": "summit, peak",
-          "hebrew": "פסגה",
-          "theme": "Shape"
-        },
-        {
-          "latin": "cephalus",
-          "element_id": "cephalus",
-          "english": "head",
-          "hebrew": "ראש",
-          "theme": "Body"
-        },
-        {
-          "latin": "agri",
-          "element_id": "agri",
-          "english": "field",
-          "hebrew": "שדה",
-          "theme": "Where it lives"
-        },
-        {
-          "latin": "cola",
-          "element_id": "cola",
-          "english": "dweller",
-          "hebrew": "שוכן",
-          "theme": "Behaviour"
-        }
-      ],
-      "bridge": [],
-      "whole_names": []
-    }
-  },
-  "lookahead": [
-    {
-      "type": "E",
-      "hebrew": "קנית אורז",
-      "is_review": false,
-      "out_of_scope": false
-    },
-    {
-      "type": "R",
-      "hebrew": "קנית אורז",
-      "is_review": false,
-      "out_of_scope": false
-    },
-    {
-      "type": "C",
-      "hebrew": "קנית אורז",
-      "is_review": false,
-      "out_of_scope": false
-    },
-    {
-      "type": "F",
-      "hebrew": "קנית אורז",
-      "is_review": false,
-      "out_of_scope": false
-    }
-  ]
-}
-```
-
-`current` is `null` and `lookahead` is empty when the session is complete.
-`history_tail` holds the last up to 12 completed cards, oldest first:
-
-```json
-"history_tail": [
-  {
-    "index": 0,
-    "result": "advance",
-    "at": "2026-11-22T12:05:00.000Z",
-    "uid": "c_c5cfa622f7a5",
-    "type": "L",
-    "hebrew": "קנית אורז",
-    "card": { }
-  }
-]
-```
-
-`session.history_size` and `session.pending_size` are the other two timeline
-counts. Creating a session does not change what any client has selected.
+Response `201` is the window at the current card; its shape is described under
+`GET /app/sessions/<id>`. Creating a session does not change what any client
+has selected.
 
 ### `GET /app/sessions/<id>`
 
@@ -634,9 +516,63 @@ curl -s "$BASE/app/sessions/20261122-1831-3c34" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-Returns the same session view. The `lookahead` query parameter limits the
-planned future list (`1..20`, default 5); the answer, prepare and rename
-routes accept it too. It changes only the returned view, never the session.
+Returns the window at the current card (`queue[0]`). If the queue is empty the
+session is complete and the response is `{"session": …, "focus": null,
+"cards": []}`. `check`, `advance`, create and rename return the same window
+shape.
+
+```json
+{
+  "session": {
+    "session_id": "20261122-1831-3c34",
+    "name": "Demo",
+    "status": "active",
+    "session_card_count": 3,
+    "percent_completed": 0,
+    "global_counter": 3,
+    "initial_pool_size": 1,
+    "pending_size": 0,
+    "queue_size": 2,
+    "history_size": 3,
+    "created_from": "search \"acrocephalus-agricola\" · status: accidental",
+    "active_cap": 1
+  },
+  "focus": {
+    "list": "queue",
+    "position": 0,
+    "uid": "c_c5cfa622f7a5",
+    "type": "C",
+    "attempt": 1,
+    "retry": false,
+    "revealed": false,
+    "hebrew": "קנית אורז",
+    "card": { }
+  },
+  "cards": [
+    {"list": "history", "position": 0, "uid": "c_...", "type": "L", "hebrew": "קנית אורז", "result": "advance"},
+    {"list": "history", "position": 1, "uid": "c_...", "type": "E", "hebrew": "קנית אורז", "result": "graded"},
+    {"list": "history", "position": 2, "uid": "c_...", "type": "R", "hebrew": "קנית אורז", "result": "correct"},
+    {"list": "queue", "position": 0, "uid": "c_c5cfa622f7a5", "type": "C", "hebrew": "קנית אורז", "result": null},
+    {"list": "queue", "position": 1, "uid": "c_...", "type": "F", "hebrew": "קנית אורז", "result": null}
+  ]
+}
+```
+
+The session state is two lists: `history` (completed cards, oldest first) and
+`queue` (unseen cards; `queue[0]` is current). The timeline is
+`history ++ queue`. A window is the requested card with up to three cards on
+each side in that timeline; missing slots at either end are simply absent.
+`focus` is the card the window was built around: the `card_uid` sent to
+`check` or `advance`, always the centre card. `cards` is the timeline list in
+order; the focus is one of them. Each card carries `list` (`history` or
+`queue`) and `position`, the 0-based position in that list. The current card is
+`list: "queue", position: 0`; there is no separate `current` field. A window
+around a card deep in history has only `history` cards and contains no current
+card.
+
+Building a window is a pure lookup by `card_uid`; any card in the two lists can
+be focused, including a future card. A future focus is a preview: `advance`
+returns it, but `check` rejects it with `409 not_current`.
 
 ### `DELETE /app/sessions/<id>`
 
@@ -649,49 +585,6 @@ curl -s -X DELETE "$BASE/app/sessions/20261122-1831-3c34" \
 Returns `204`. A missing session is `404 session_not_found`. Deleting the
 `default` session returns `409 session_default`; every other session can be
 deleted, including one a client currently has selected.
-
-### `GET /app/sessions/<id>/history`
-
-Returns a window of completed cards, newest last. `before` is the exclusive
-end index (default: history size); `limit` is 1..50 (default 20).
-
-```sh
-curl -s "$BASE/app/sessions/20261122-1831-3c34/history?before=20&limit=10" \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-```json
-{
-  "start": 10,
-  "end": 20,
-  "history_size": 34,
-  "entries": [
-    {
-      "index": 10,
-      "result": "advance",
-      "at": "2026-11-22T12:05:00.000Z",
-      "uid": "c_c5cfa622f7a5",
-      "type": "L",
-      "hebrew": "קנית אורז",
-      "card": { }
-    }
-  ]
-}
-```
-
-`hebrew` is the bird's name in the history/current entry so a client can draw
-the timeline without extra lookups. Clients keep the browsing cursor locally; the Worker only serves history
-windows and the frontier.
-
-### `POST /app/sessions/<id>/prepare`
-
-Returns the current session view after touching its `updated_at`. It no
-longer prunes anything; prepare is kept as a no-op refresh for clients.
-
-```sh
-curl -s -X POST "$BASE/app/sessions/20261122-1831-3c34/prepare" \
-  -H "Authorization: Bearer $TOKEN"
-```
 
 ### `POST /app/sessions/<id>/rename`
 
@@ -720,15 +613,17 @@ existing session's id and name, for example:
 session name 'morning' is taken by: 20261122-1831-3c34 'MoRnInG' (case-insensitive name collision)
 ```
 
-The `default` session cannot be renamed. The response is a session view.
+The `default` session cannot be renamed. The response is the window at the
+current card.
 
-### `POST /app/sessions/<id>/answer`
+### `POST /app/sessions/<id>/check`
 
-Submit the current card. The body depends on the current card type:
+Submit the current card (`queue[0]`) or a completed card (redo). The body
+depends on the card type:
 
 ```sh
 # L: advance without answering
-curl -s "$BASE/app/sessions/20261122-1831-3c34/answer" \
+curl -s "$BASE/app/sessions/20261122-1831-3c34/check" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"card_uid":"c_c5cfa622f7a5","action":"advance"}'
@@ -770,9 +665,9 @@ For C/F:
 The Worker classifies the submitted `card_uid` itself; clients never declare
 whether they are answering the current card or a history card:
 
-- the frontier (`queue[0]`) is a **live** answer and schedules normally;
+- the current card (`queue[0]`) is a **live** check and schedules normally;
 - a card in the completed history is a **redo**;
-- an unseen card behind the frontier returns `409 not_current`;
+- any other queue card is unseen and returns `409 not_current`;
 - an unknown or discarded uid returns `409 stale_card`.
 
 Response:
@@ -780,13 +675,17 @@ Response:
 ```json
 {
   "feedback": null,
-  "mode": "live",
-  "session": { }
+  "window": { }
 }
 ```
 
-`mode` is `"live"` or `"redo"`. `feedback` is `null` for L. Otherwise it is one
-of the feedback forms below. `session` is the next session view.
+`feedback` is `null` for L. Otherwise it is one of the feedback forms below.
+`window` is the shape described under `GET /app/sessions/<id>`, centred on the
+submitted `card_uid` always. The checked card stays the focus so the client can
+show the feedback there; its own state may change (a live success moves it into
+history). Only the future side of that window can change according to the card
+rules; a first wrong R/C/F keeps the card at `queue[0]`, a second wrong rebuilds
+what follows it.
 
 A **correct or advance redo** records the result only: no cards are inserted,
 no bird is introduced, and the future does not change. A **wrong redo**
@@ -883,6 +782,30 @@ Session rules:
 - Correct F completes the chain; there is no passing or review-level state.
 - L and E advance the queue after their result.
 - Redos follow the same grading, but only a `wrong` redo changes the plan.
+
+### `POST /app/sessions/<id>/advance`
+
+Pure navigation. The body asks for a window `delta` cards away from
+`card_uid` in `history ++ queue`:
+
+```sh
+curl -s -X POST "$BASE/app/sessions/20261122-1831-3c34/advance" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"card_uid":"c_c5cfa622f7a5","delta":1}'
+```
+
+```json
+{
+  "window": { }
+}
+```
+
+`delta` is an integer; `1` and `-1` are the usual steps, but any number is
+accepted. The target is clamped to the timeline ends. Any card in
+`history ++ queue` can be the target, including a future card. `advance`
+never grades, records or writes; the session is unchanged. A client that wants
+the window around a card without moving can send `delta: 0`.
 
 ## Stateless cards
 
@@ -1044,7 +967,7 @@ Card payload shapes:
 | Type | Fields |
 |---|---|
 | L | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `parts[]`, `bridge[]`, `whole_names[]` |
-| E | `species_id`, `family`, `latin`, `rows[]`; each row has `element_id`, `latin_forms[]`, `theme`, `options[]` |
+| E | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `rows[]`; each row has `element_id`, `latin_forms[]`, `theme`, `options[]`, `option_glosses[]` (English, aligned with `options`) |
 | R | `species_id`, `family`, `hebrew`, `options[]`; each option has `latin`, `species_id` |
 | C | `species_id`, `family`, `hebrew`, `genus_parts[]`, `epithet_parts[]`; each part has `hebrew`, `first_letter`, `length` |
 | F | `species_id`, `family`, `hebrew` |
@@ -1181,8 +1104,8 @@ curl -s "$BASE/app/sessions" \
   -d '{"name":"Demo","filter":{"search":"paddyfield"},
        "settings":{"active_cap":1},"seed":7}'
 
-# 6. Use the returned session_id and current.uid, then advance the L card.
-curl -s "$BASE/app/sessions/20261122-1831-3c34/answer" \
+# 6. Use the returned session_id and focus.uid, then check the L card.
+curl -s "$BASE/app/sessions/20261122-1831-3c34/check" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"card_uid":"c_c5cfa622f7a5","action":"advance"}'
@@ -1194,14 +1117,14 @@ curl -s "$BASE/app/sessions/20261122-1831-3c34/answer" \
 |---|---|---|
 | `invalid_request` | 400 | missing field, wrong type, bad seed/attempt |
 | `invalid_json` | 400 | body is not JSON |
-| `invalid_action` | 400 | wrong `action` for the current card |
+| `invalid_action` | 400 | wrong `action` for the checked card |
 | `invalid_settings` | 400 | invalid session setting |
 | `unsupported_card` | 400 | card type is not L/E/R/C/F |
 | `not_answerable` | 400 | attempting to answer an L card |
 | `no_hebrew` | 400 | R/C/F card for a bird without Hebrew |
 | `no_split_elements` | 400 | E card for a bird without split elements |
 | `invalid_credentials` | 401 | wrong username or password |
-| `not_current` | 409 | an unseen card behind the frontier was answered |
+| `not_current` | 409 | a future card was checked instead of advanced to |
 | `unauthorized` | 401 | missing or malformed token |
 | `token_expired` | 401 | token past `expires_at` |
 | `forbidden_origin` | 403 | browser origin not allowed |
@@ -1210,7 +1133,7 @@ curl -s "$BASE/app/sessions/20261122-1831-3c34/answer" \
 | `session_ambiguous` | 409 | a session handle matches several sessions |
 | `bird_not_found` | 404 | unknown species id |
 | `method_not_allowed` | 405 | wrong method |
-| `stale_card` | 409 | `card_uid` is not current |
+| `stale_card` | 409 | `card_uid` is not in the session |
 | `session_name_taken` | 409 | another session already uses the name |
 | `session_default` | 409 | renaming or deleting the default session |
 | `no_current_card` | 409 | session queue is empty |

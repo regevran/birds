@@ -75,7 +75,7 @@
   border-radius: var(--small-radius); cursor: pointer; direction: ltr;
 }
 .main-b .prev .arrow { display: inline-block; margin-inline-end: 8px; }
-.main-b .prev:disabled { opacity: .35; cursor: default; }
+.main-b .prev:disabled, .main-b .next:disabled { opacity: .35; cursor: default; }
 
 .main-b .lookahead { direction: ltr; }
 .main-b .timeline-name {

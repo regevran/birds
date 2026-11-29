@@ -1,10 +1,10 @@
 # Browser UI
 
-Status (2026-11-29): implemented — shell, L card, search results and panel,
-fixed-centre look-ahead timeline, history/redo, thin E/R/C/F forms, session
-creation from the search, session drawer (switch/rename/delete). E/R/C/F face
-design is complete in `learn/design/`; the faces are being implemented in the
-client (L done). Pending — E/R/C/F implementation, card runs, settings, help,
+Status (2026-11-29): implemented — shell, L and E cards, search results and
+panel, Worker-owned window navigation over completed/current cards, thin R/C/F
+forms, session creation from the search, session drawer
+(switch/rename/delete). E/R/C/F face design is complete in `learn/design/`;
+R/C/F implementation is pending, along with card runs, settings, help and
 reader. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
@@ -17,12 +17,23 @@ mocks in `learn/design/`. Type colours are provisional.
 - The illustration is always visible. The Latin name is the target; Hebrew and
   the picture are accepted prompts.
 
+## Navigation
+
+- The browser renders the Worker window and stores only the last window plus
+  the last feedback. It has no cursor, history map or local position rules. A
+  check leaves the checked card in place; Next, Previous and the strip are
+  advances. E's feedback and the post-check future both come from the returned
+  window.
+- The window labels each card's origin and the live card. The strip dims
+  history and highlights the live card directly; it never infers either from
+  array position or counts.
+
 ## Shell
 
 - Learning area and search region; one draggable split, direction and ratio
   browser-local. The learning area is self-contained. The search region is
-  340px on tall windows and shrinks to a 200px floor on shorter ones, so the
-  fixed card frame keeps its foot margin.
+  340px on tall windows and shrinks to a 160px floor on shorter ones so the
+  fixed card frame (540px) keeps its foot margin.
 - Session bar: the session switcher at the start and the context source plus
   progress at the end. There is no separate context row; the card starts at
   the top of the learning area directly under the bar.
@@ -46,12 +57,13 @@ mocks in `learn/design/`. Type colours are provisional.
   states only the card content changes. The card foot is pinned to the bottom,
   so Next stays in place as the content changes; the family row sits directly
   under the card title.
-- The L card foot has Previous at the inline start and Next at the inline end.
-  Previous steps the focus back through completed cards, like the timeline's
-  back arrow, and is disabled at the oldest card. Next is the same forward
-  action as the timeline's next arrow: while reviewing history it moves the
-  focus forward; on the live L card it advances the session. The timeline
-  arrow is disabled at the live card, where only the card Next advances.
+- The card foot has Previous at the inline start and the primary action at
+  the inline end. Previous and the timeline back arrow both move back one
+  card. On L, Next checks the live card and immediately moves to the next
+  card; while reviewing a completed L, Next only moves. On E, Check submits
+  and the score stays on the card until Next. The timeline's forward arrow is
+  pure navigation and is disabled at the live card; only the card's primary
+  action checks the live card.
 - C and F reserve three answer rows with the input in the middle row. A first
   wrong moves up, the second turns the input row into a wrong line and puts
   the correct answer below; a near miss stays in the input row with the
@@ -62,6 +74,14 @@ mocks in `learn/design/`. Type colours are provisional.
   hints, and the arrows move the caret. All letters use the ink colour; a
   near miss marks only the wrong and correct letters, with an ochre or green
   patch and glow.
+- E shows one row per element with bilingual gloss chips. A repeated element
+  (genus and epithet) is one row with one form; the part/theme pair wraps
+  rather than hiding under the first chip. Check is enabled only when every
+  row has a choice. Feedback marks the chosen and correct chips and keeps a
+  single bilingual score line (`correct 1/2 נכונים`). The Worker returns a
+  window centred on the checked E, so the feedback stays on the card until
+  Next; a correct redo of a completed E records only and leaves the future
+  unchanged.
 - F is מבחן / Test.
 - Illustration on the right on every card, F included, in one fixed 285×300
   plate. Source stickers have different aspect ratios (the build keeps the
@@ -76,8 +96,8 @@ mocks in `learn/design/`. Type colours are provisional.
 
 ## Look-ahead timeline
 
-- Fixed-centre timeline: three completed cards left, three planned cards
-  right. Cards show `(type) Hebrew`; never Latin, English, family or ids.
+- Fixed-centre timeline: three cards before the focus and three after it.
+  Cards show `(type) Hebrew`; never Latin, English, family or ids.
 - Completed cards dim text and border only; boxes stay opaque so the
   connector line never reads as a strike-through.
 - The focused card is largest; text and boxes size 20 · 15 · 11 · 9 px with
@@ -86,9 +106,10 @@ mocks in `learn/design/`. Type colours are provisional.
 - Arrows are pinned to the connector line; cards paint above them, the focused
   card topmost. Cards do not capture clicks.
 - Clicking the centre collapses the timeline to a monocular icon. Chevrons
-  step through history and up to the live frontier; cards are not clickable.
-- History pages in on demand. Completion slides the row one place under the
-  centre; 300 ms; reduced-motion jumps. The main card follows the focus.
+  step through completed cards and up to the live card; future cards stay
+  covered.
+- Completion slides the row one place under the centre; 300 ms; reduced-motion
+  jumps. The main card follows the focus.
 - A history card is redoable. A correct/advance redo leaves the future; a wrong
   redo resets the cards after it.
 
@@ -132,6 +153,5 @@ after reload or tab close.
 
 ## Open
 
-- E/R/C/F faces; session drawer; card runs from search results;
-  create-or-switch; settings and help; error surfaces; reader; manual list
-  building; live search vs Enter.
+- E/R/C/F faces; card runs from search results; create-or-switch; settings and
+  help; error surfaces; reader; manual list building; live search vs Enter.

@@ -9,7 +9,6 @@ const MEDIA_VERSION =
 const TOKEN_KEY = "birds.token";
 const SESSION_KEY = "birds.session";
 const DRAWER_SORT_KEY = "birds.drawerSort";
-const LOOKAHEAD = 7;
 
 const CARD_NAMES = {
   L: "Learn",
@@ -21,10 +20,8 @@ const CARD_NAMES = {
 
 const state = {
   sessionId: null,
-  view: null,
-  history: new Map(),
-  frontier: 0,
-  cursor: 0,
+  window: null,
+  feedback: null,
   lookaheadCollapsed: false,
   sessions: [],
   drawerOpen: false,
@@ -35,6 +32,8 @@ const state = {
   search: { query: "", birds: [], elements: [], selected: null },
   selectedToken: null,
   searchRequest: 0,
+  elementsChoices: {},
+  elementsChoiceUid: null,
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -99,6 +98,13 @@ function clearStatus() {
   $("#status").classList.remove("visible");
 }
 
+function sessionPath(action = "") {
+  return (
+    `/app/sessions/${encodeURIComponent(state.sessionId)}` +
+    (action ? `/${action}` : "")
+  );
+}
+
 function groupParts(parts, latin) {
   const words = String(latin ?? "").trim().split(/\s+/);
   const groups = [];
@@ -142,16 +148,61 @@ function factline(view) {
   return parts.filter(Boolean).join(" · ");
 }
 
+function focusEntry() {
+  return state.window?.focus ?? null;
+}
+
+function feedbackFor(uid) {
+  return state.feedback?.uid === uid ? state.feedback.feedback : null;
+}
+
+function isLive(entry) {
+  return Boolean(entry && entry.list === "queue" && entry.position === 0);
+}
+
+/* Absolute position in history ++ queue, from the card's own list position. */
+function timelinePosition(entry) {
+  const session = state.window?.session;
+  if (!entry || !session) {
+    return 0;
+  }
+  return entry.list === "history"
+    ? entry.position
+    : session.history_size + entry.position;
+}
+
+/* The browser lets the reviewer move through completed cards and the live
+ * current card. The Worker can advance further (future preview); the strip
+ * does not, so unseen cards keep their cover. */
+function currentPosition() {
+  const session = state.window?.session;
+  if (!session) {
+    return 0;
+  }
+  return session.queue_size > 0
+    ? session.history_size
+    : Math.max(0, session.history_size - 1);
+}
+
+function canPrev() {
+  const focus = focusEntry();
+  return Boolean(focus && timelinePosition(focus) > 0);
+}
+
+function canNext() {
+  const focus = focusEntry();
+  return Boolean(focus && timelinePosition(focus) < currentPosition());
+}
+
 function renderSession({ shift = 0 } = {}) {
-  const view = state.view;
-  const session = view?.session;
+  const session = state.window?.session;
   const name = session?.name || session?.session_id || "default";
   $(".session-name").textContent = name;
   $("#context-source").textContent = name;
-  const percent = view?.session?.percent_completed ?? 0;
+  const percent = session?.percent_completed ?? 0;
   $("#progress-pct").textContent = `${percent}%`;
   $("#progress-fill").style.width = `${percent}%`;
-  renderCard(focusedEntry());
+  renderCard(focusEntry());
   renderTimeline({ shift });
 }
 
@@ -165,6 +216,11 @@ function renderCard(current) {
   }
   const type = current.type;
   element.style.setProperty("--type", `var(--t-${type})`);
+  if (type === "E") {
+    element.className = "card ecard";
+    renderElementsCard(element, current);
+    return;
+  }
   if (type !== "L") {
     element.className = "card";
     renderFace(element, type, current.card);
@@ -223,16 +279,186 @@ function renderCard(current) {
       </div>
     </div>
     <div class="card-foot">
-      <button class="next" id="next" type="button">Next <span class="arrow">→</span></button>
-      <button class="prev" id="prev" type="button" ${state.cursor > 0 ? "" : "disabled"}>
+      <button class="next" id="next" type="button" ${isLive(current) || canNext() ? "" : "disabled"}>Next <span class="arrow">→</span></button>
+      <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
         <span class="arrow">←</span> Previous
       </button>
     </div>`;
-  $("#next").addEventListener("click", next);
-  $("#prev").addEventListener("click", () => stepCursor(-1));
+  $("#next").addEventListener("click", learnNext);
+  $("#prev").addEventListener("click", () => advanceFocus(-1));
 }
 
-/* Thin functional faces for E/R/C/F. They carry content and submit the real
+/* E card: the L frame with bilingual element rows. One choice per row; Check
+ * is enabled only when every row has a choice. The Worker returns a window
+ * centred on the checked card, so feedback stays on the card until Next. */
+function renderElementsRow(row, feedback, checkable) {
+  const result =
+    feedback?.results?.find((item) => item.element_id === row.element_id) ??
+    null;
+  const selectedOption = result
+    ? result.chosen
+    : state.elementsChoices[row.element_id];
+  const chips = (row.options ?? [])
+    .map((option, index) => {
+      const classes = ["gloss-chip"];
+      const selected = result
+        ? option === result.chosen
+        : option === selectedOption;
+      const correct = Boolean(result && option === result.expected);
+      const wrong = Boolean(
+        result && option === result.chosen && !result.correct,
+      );
+      if (selected) {
+        classes.push("is-selected");
+      }
+      if (correct) {
+        classes.push("is-correct");
+      }
+      if (wrong) {
+        classes.push("is-wrong");
+      }
+      const gloss = row.option_glosses?.[index] ?? "";
+      const pressed = selected ? "true" : "false";
+      return (
+        `<button class="${classes.join(" ")}" type="button" ` +
+        `data-option="${escapeHtml(option)}" aria-pressed="${pressed}" ` +
+        `${feedback || !checkable ? "disabled" : ""}>` +
+        `<span class="gloss-he he">${escapeHtml(option)}</span>` +
+        `<span class="gloss-en ltr">${escapeHtml(gloss)}</span></button>`
+      );
+    })
+    .join("");
+  return (
+    `<div class="ecard-row" data-element="${escapeHtml(row.element_id)}">` +
+    `<div class="ecard-part">` +
+    `<span class="part-name ltr">${escapeHtml((row.latin_forms ?? []).join(" / "))}</span>` +
+    `<span class="part-theme">${escapeHtml(row.theme ?? "")}</span>` +
+    `</div><div class="ecard-options">${chips}</div></div>`
+  );
+}
+
+function elementsAllChosen(rows) {
+  return rows.every((row) => state.elementsChoices[row.element_id]);
+}
+
+function renderElementsCard(element, current) {
+  if (state.elementsChoiceUid !== current.uid) {
+    state.elementsChoiceUid = current.uid;
+    state.elementsChoices = {};
+  }
+  const view = current.card;
+  const rows = view.rows ?? [];
+  const feedback = feedbackFor(current.uid);
+  const checkable = current.list === "history" || isLive(current);
+  const allChosen = elementsAllChosen(rows);
+  const score = feedback
+    ? `correct ${feedback.correct}/${feedback.total} נכונים`
+    : "";
+  element.innerHTML = `
+    <div class="card-head">
+      <div class="title-he-wrap"><span class="type-mark"></span><span class="card-title-he he">יסודות</span></div>
+      <span class="card-title-en">Elements</span>
+    </div>
+    <div class="family-row">
+      <span class="fam-he he">${escapeHtml(view.family_he ?? "")}</span>
+      <span class="factline">${escapeHtml(factline(view))}</span>
+      <span class="fam-en ltr">${escapeHtml(view.family ?? "")}</span>
+    </div>
+    <div class="card-main-e">
+      <figure class="sticker">
+        <div class="plate">${illustration(view.species_id, view.english ?? view.latin)}</div>
+      </figure>
+      <div class="content">
+        <div class="latin-line">
+          <h1 class="latin"><span class="ltr">${escapeHtml(view.latin ?? "")}</span></h1>
+        </div>
+        <div class="name-pair">
+          <span class="he">${escapeHtml(view.hebrew ?? current.hebrew ?? "")}</span>
+          <span class="sep">·</span>
+          <span class="en-name ltr">${escapeHtml(view.english ?? "")}</span>
+        </div>
+        <div class="ecard-instruction">
+          <span class="he">בחרו את המשמעות של כל חלק</span>
+          <span class="sep">·</span>
+          <span class="ltr">Choose the meaning of each part</span>
+        </div>
+        <div class="ecard-rows">
+          ${rows.map((row) => renderElementsRow(row, feedback, checkable)).join("")}
+        </div>
+      </div>
+    </div>
+    <div class="card-foot">
+      ${
+        feedback
+          ? `<button class="next" id="e-next" type="button" ${canNext() ? "" : "disabled"}>Next <span class="arrow">→</span></button>` +
+            `<span class="ecard-score">${escapeHtml(score)}</span>`
+          : `<button class="next" id="e-check" type="button" ${allChosen && checkable ? "" : "disabled"}>Check</button>`
+      }
+      <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
+        <span class="arrow">←</span> Previous
+      </button>
+    </div>`;
+  if (feedback) {
+    $("#e-next").addEventListener("click", () => advanceFocus(1));
+  } else {
+    for (const chip of element.querySelectorAll(".gloss-chip")) {
+      chip.addEventListener("click", () => selectElementsChip(chip, rows));
+    }
+    $("#e-check").addEventListener("click", submitElements);
+  }
+  $("#prev").addEventListener("click", () => advanceFocus(-1));
+}
+
+function selectElementsChip(chip, rows) {
+  const row = chip.closest(".ecard-row");
+  if (!row) {
+    return;
+  }
+  state.elementsChoices[row.dataset.element] = chip.dataset.option;
+  for (const other of row.querySelectorAll(".gloss-chip")) {
+    const selected = other === chip;
+    other.classList.toggle("is-selected", selected);
+    other.setAttribute("aria-pressed", selected ? "true" : "false");
+  }
+  const check = $("#e-check");
+  if (check) {
+    check.disabled = !elementsAllChosen(rows);
+  }
+}
+
+async function submitElements() {
+  const current = focusEntry();
+  if (!current || current.type !== "E" || feedbackFor(current.uid)) {
+    return;
+  }
+  const rows = current.card.rows ?? [];
+  if (!elementsAllChosen(rows)) {
+    showStatus("Choose an answer for every element.");
+    return;
+  }
+  clearStatus();
+  try {
+    const result = await api(sessionPath("check"), {
+      method: "POST",
+      body: {
+        card_uid: current.uid,
+        action: "answer",
+        choices: { ...state.elementsChoices },
+      },
+    });
+    setWindow(result.window, {
+      feedback: { uid: current.uid, feedback: result.feedback },
+    });
+    const message = faceMessage(result.feedback);
+    if (message) {
+      showStatus(message);
+    }
+  } catch (error) {
+    showStatus(error.message);
+  }
+}
+
+/* Thin functional faces for R/C/F. They carry content and submit the real
  * Worker answer shapes; visual design follows later. */
 function faceTitle(type) {
   return `<h2>${escapeHtml(CARD_NAMES[type] ?? type)}</h2>`;
@@ -280,30 +506,7 @@ function faceMessage(feedback) {
 
 function renderFace(element, type, view) {
   let form = "";
-  if (type === "E") {
-    form = `
-      <p class="ltr">${escapeHtml(view.latin ?? "")}</p>
-      <form id="face-form">
-        ${view.rows
-          .map(
-            (row) => `
-          <div>
-            <span class="ltr">${escapeHtml(row.latin_forms.join(" / "))}</span>
-            <select name="${escapeHtml(row.element_id)}">
-              <option value="">—</option>
-              ${row.options
-                .map(
-                  (option) =>
-                    `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`,
-                )
-                .join("")}
-            </select>
-          </div>`,
-          )
-          .join("")}
-        <p><button type="submit">Check</button></p>
-      </form>`;
-  } else if (type === "R") {
+  if (type === "R") {
     form = `
       <p class="he">${escapeHtml(view.hebrew ?? "")}</p>
       <p>${escapeHtml(view.family ?? "")}</p>
@@ -348,23 +551,13 @@ function renderFace(element, type, view) {
 
 async function submitFace(event) {
   event.preventDefault();
-  const current = focusedEntry();
+  const current = focusEntry();
   if (!current) {
     return;
   }
   const form = event.currentTarget;
   const body = { card_uid: current.uid, action: "answer" };
-  if (current.type === "E") {
-    body.choices = {};
-    for (const row of current.card.rows) {
-      const select = form.elements.namedItem(row.element_id);
-      if (!select || !select.value) {
-        showStatus("Choose an answer for every element.");
-        return;
-      }
-      body.choices[row.element_id] = select.value;
-    }
-  } else if (current.type === "R") {
+  if (current.type === "R") {
     const choice = form.querySelector('input[name="choice"]:checked');
     if (!choice) {
       showStatus("Choose an answer.");
@@ -382,152 +575,104 @@ async function submitFace(event) {
 
   clearStatus();
   try {
-    const result = await api(
-      `/app/sessions/${encodeURIComponent(state.sessionId)}/answer?lookahead=${LOOKAHEAD}`,
-      { method: "POST", body },
-    );
-    applyAnswer(result, current);
+    const result = await api(sessionPath("check"), { method: "POST", body });
+    setWindow(result.window, {
+      feedback: { uid: current.uid, feedback: result.feedback },
+    });
+    const message = faceMessage(result.feedback);
+    if (message) {
+      showStatus(message);
+    }
   } catch (error) {
     showStatus(error.message);
   }
 }
 
-function maxCursor() {
-  if (!state.view) {
-    return 0;
-  }
-  return state.view.current
-    ? state.frontier
-    : Math.max(0, state.frontier - 1);
+function setWindow(window, { feedback = null, shift = 0 } = {}) {
+  state.window = window;
+  state.feedback = feedback;
+  state.elementsChoices = {};
+  state.elementsChoiceUid = null;
+  renderSession({ shift });
 }
 
-function currentEntry() {
-  const current = state.view?.current;
-  if (!current) {
-    return null;
-  }
-  return {
-    index: state.frontier,
-    kind: "current",
-    type: current.type,
-    hebrew: current.hebrew,
-    uid: current.uid,
-    card: current.card,
-    attempt: current.attempt,
-    retry: current.retry,
-  };
-}
-
-function focusedEntry() {
-  if (!state.view) {
-    return null;
-  }
-  if (state.cursor === state.frontier) {
-    return currentEntry();
-  }
-  return state.history.get(state.cursor) ?? null;
-}
-
-function timelineEntry(index) {
-  if (index < 0) {
-    return null;
-  }
-  if (index < state.frontier) {
-    return state.history.get(index) ?? null;
-  }
-  if (index === state.frontier) {
-    return currentEntry();
-  }
-  const item = state.view?.lookahead?.[index - state.frontier - 1];
-  if (!item) {
-    return null;
-  }
-  return { index, kind: "future", type: item.type, hebrew: item.hebrew };
-}
-
-function syncTimeline({ follow = false, reset = false } = {}) {
-  const view = state.view;
-  if (!view) {
+async function advanceFocus(delta) {
+  const focus = focusEntry();
+  if (!focus) {
     return;
   }
-  if (reset) {
-    state.history.clear();
+  clearStatus();
+  try {
+    const result = await api(sessionPath("advance"), {
+      method: "POST",
+      body: { card_uid: focus.uid, delta },
+    });
+    setWindow(result.window, {
+      feedback: null,
+      shift: delta > 0 ? 1 : delta < 0 ? -1 : 0,
+    });
+  } catch (error) {
+    showStatus(error.message);
   }
-  state.frontier = view.session.history_size;
-  for (const entry of view.history_tail ?? []) {
-    state.history.set(entry.index, { ...entry, kind: "history" });
+}
+
+/* The live L has no answer: check it and move on in one click. The Worker
+ * still returns the L as the checked card; the client follows with advance. */
+async function learnNext() {
+  const focus = focusEntry();
+  if (!focus) {
+    return;
   }
-  for (const index of [...state.history.keys()]) {
-    if (index >= state.frontier) {
-      state.history.delete(index);
+  if (focus.type !== "L" || !isLive(focus)) {
+    await advanceFocus(1);
+    return;
+  }
+  clearStatus();
+  try {
+    const checked = await api(sessionPath("check"), {
+      method: "POST",
+      body: { card_uid: focus.uid, action: "advance" },
+    });
+    try {
+      const next = await api(sessionPath("advance"), {
+        method: "POST",
+        body: { card_uid: focus.uid, delta: 1 },
+      });
+      setWindow(next.window, { feedback: null, shift: 1 });
+    } catch (error) {
+      setWindow(checked.window, { feedback: null });
+      showStatus(error.message);
     }
-  }
-  const max = maxCursor();
-  state.cursor = follow
-    ? max
-    : Math.max(0, Math.min(state.cursor, max));
-}
-
-async function loadOlderHistory() {
-  const loaded = [...state.history.keys()];
-  if (loaded.length === 0) {
-    return;
-  }
-  const earliest = Math.min(...loaded);
-  if (earliest <= 0) {
-    return;
-  }
-  const data = await api(
-    `/app/sessions/${encodeURIComponent(state.sessionId)}/history` +
-      `?before=${earliest}&limit=12`,
-  );
-  for (const entry of data.entries ?? []) {
-    state.history.set(entry.index, { ...entry, kind: "history" });
+  } catch (error) {
+    showStatus(error.message);
   }
 }
 
-async function stepCursor(delta) {
-  const target = state.cursor + delta;
-  if (target < 0 || target > maxCursor()) {
-    return;
-  }
-  if (delta < 0) {
-    const loaded = [...state.history.keys()];
-    const earliest = loaded.length ? Math.min(...loaded) : 0;
-    if (target - 3 < earliest && earliest > 0) {
-      try {
-        await loadOlderHistory();
-      } catch (error) {
-        showStatus(error.message);
-        return;
-      }
-    }
-  }
-  state.cursor = target;
-  renderSession({ shift: delta });
-}
-
-function timelineCard(entry, index, distance = 0) {
+function timelineCard(entry, distance = 0) {
   if (!entry) {
     return "";
   }
-  const kind = entry.kind ?? "history";
+  const kind = isLive(entry)
+    ? "current"
+    : entry.list === "history"
+      ? "history"
+      : "future";
   const depth = Math.min(Math.abs(distance), 3);
   const type = escapeHtml(entry.type);
   const name = escapeHtml(entry.hebrew ?? "");
   const label = escapeHtml(`${entry.type} · ${entry.hebrew ?? ""}`);
   return (
     `<span class="timeline-card timeline-card--${kind} timeline-card--d${depth}" ` +
-    `data-index="${index}" style="--type: var(--t-${type})" title="${label}">` +
+    `data-uid="${escapeHtml(entry.uid)}" style="--type: var(--t-${type})" title="${label}">` +
     `<span class="timeline-letter">(${type})</span>` +
     `<span class="timeline-name he">${name}</span></span>`
   );
 }
 
-function timelineCell(index, entry) {
+function timelineCell(entry, distance = 0) {
   return (
-    `<span class="timeline-cell" data-index="${index}">` +
-    `${timelineCard(entry, index, index - state.cursor)}</span>`
+    `<span class="timeline-cell">` +
+    `${timelineCard(entry, distance)}</span>`
   );
 }
 
@@ -564,7 +709,17 @@ const TIMELINE_SHIFT_EASING = "cubic-bezier(.22,.61,.36,1)";
 
 function renderTimeline({ shift = 0 } = {}) {
   const container = $("#timeline");
-  if (!container || !state.view) {
+  const active = state.window?.focus;
+  if (!container || !active) {
+    if (container) {
+      container.innerHTML = "";
+    }
+    return;
+  }
+  const cards = state.window.cards ?? [];
+  const focusPosition = cards.findIndex((card) => card.uid === active.uid);
+  if (focusPosition < 0) {
+    container.innerHTML = "";
     return;
   }
   const collapsed = state.lookaheadCollapsed;
@@ -583,8 +738,8 @@ function renderTimeline({ shift = 0 } = {}) {
         cells[1].getBoundingClientRect().left -
         cells[0].getBoundingClientRect().left;
     }
-    for (const node of container.querySelectorAll(".timeline-card[data-index]")) {
-      previous.set(Number(node.dataset.index), {
+    for (const node of container.querySelectorAll(".timeline-card[data-uid]")) {
+      previous.set(node.dataset.uid, {
         rect: node.getBoundingClientRect(),
         node,
         side: node.closest(".timeline-cell") !== null,
@@ -592,31 +747,37 @@ function renderTimeline({ shift = 0 } = {}) {
     }
   }
   const left = [-3, -2, -1]
-    .map((offset) => timelineCell(state.cursor + offset, timelineEntry(state.cursor + offset)))
+    .map((offset) => {
+      const at = focusPosition + offset;
+      return timelineCell(at >= 0 ? cards[at] : null, offset);
+    })
     .join("");
   const right = [1, 2, 3]
-    .map((offset) => timelineCell(state.cursor + offset, timelineEntry(state.cursor + offset)))
+    .map((offset) => {
+      const at = focusPosition + offset;
+      return timelineCell(at < cards.length ? cards[at] : null, offset);
+    })
     .join("");
-  const focus = timelineEntry(state.cursor);
-  const canPrev = state.cursor > 0;
-  const canNext = state.cursor < maxCursor();
+  const focus = cards[focusPosition] ?? active;
+  const prevAllowed = canPrev();
+  const nextAllowed = canNext();
   const lensBody = collapsed
     ? monocularIcon()
-    : timelineCard(focus, state.cursor, 0);
+    : timelineCard(focus, 0);
   container.classList.toggle("is-collapsed", collapsed);
   container.innerHTML = `
     ${left}
     <span class="timeline-center">
-      <button class="timeline-step" id="timeline-prev" type="button" aria-label="Previous card" ${canPrev ? "" : "disabled"}>${stepIcon("prev")}</button>
+      <button class="timeline-step" id="timeline-prev" type="button" aria-label="Previous card" ${prevAllowed ? "" : "disabled"}>${stepIcon("prev")}</button>
       <button class="lens${collapsed ? " lens--collapsed" : ""}" id="timeline-lens" type="button" aria-expanded="${!collapsed}" title="${collapsed ? "Expand look-ahead" : "Collapse look-ahead"}" style="--type: var(--t-${escapeHtml(focus?.type ?? "L")})">
         ${lensBody}
       </button>
-      <button class="timeline-step" id="timeline-next" type="button" aria-label="Next card" ${canNext ? "" : "disabled"}>${stepIcon("next")}</button>
+      <button class="timeline-step" id="timeline-next" type="button" aria-label="Next card" ${nextAllowed ? "" : "disabled"}>${stepIcon("next")}</button>
     </span>
     ${right}
   `;
-  $("#timeline-prev").addEventListener("click", () => stepCursor(-1));
-  $("#timeline-next").addEventListener("click", () => next());
+  $("#timeline-prev").addEventListener("click", () => advanceFocus(-1));
+  $("#timeline-next").addEventListener("click", () => advanceFocus(1));
   $("#timeline-lens").addEventListener("click", () => {
     state.lookaheadCollapsed = !state.lookaheadCollapsed;
     renderTimeline();
@@ -629,11 +790,11 @@ function renderTimeline({ shift = 0 } = {}) {
   // slides out and fades. The centre slot does not move, so the strip reads
   // as sliding and growing/shrinking behind the focus.
   const seen = new Set();
-  for (const node of container.querySelectorAll(".timeline-card[data-index]")) {
-    const index = Number(node.dataset.index);
-    seen.add(index);
+  for (const node of container.querySelectorAll(".timeline-card[data-uid]")) {
+    const uid = node.dataset.uid;
+    seen.add(uid);
     const rect = node.getBoundingClientRect();
-    const old = previous.get(index);
+    const old = previous.get(uid);
     let dx = shift * pitch;
     let scale = "";
     if (old) {
@@ -654,8 +815,8 @@ function renderTimeline({ shift = 0 } = {}) {
       { duration: TIMELINE_SHIFT_MS, easing: TIMELINE_SHIFT_EASING },
     );
   }
-  for (const [index, old] of previous) {
-    if (seen.has(index) || !old.side) {
+  for (const [uid, old] of previous) {
+    if (seen.has(uid) || !old.side) {
       continue;
     }
     const clone = old.node.cloneNode(true);
@@ -957,53 +1118,6 @@ function renderPanel() {
       createSessionFromSearch(selected.text);
     }
   });
-}
-
-function applyAnswer(result, submitted) {
-  const wasFrontier = submitted.index === state.frontier;
-  const previousFrontier = state.frontier;
-  state.view = result.session;
-  syncTimeline({ follow: wasFrontier });
-  const shift = state.frontier > previousFrontier ? 1 : 0;
-  renderSession({ shift });
-  const message = faceMessage(result.feedback);
-  if (message) {
-    showStatus(message);
-  }
-}
-
-/* One forward action for the card Next button and the timeline next arrow.
- * While reviewing history it moves the focus forward; at the live L card it
- * posts the advance. The timeline arrow is disabled at the live card, so only
- * the card button advances the session there. */
-async function next() {
-  const focus = focusedEntry();
-  if (!focus) {
-    return;
-  }
-  if (focus.kind === "history") {
-    await stepCursor(1);
-    return;
-  }
-  if (focus.type !== "L") {
-    return;
-  }
-  clearStatus();
-  try {
-    const result = await api(
-      `/app/sessions/${encodeURIComponent(state.sessionId)}/answer?lookahead=${LOOKAHEAD}`,
-      {
-        method: "POST",
-        body: {
-          card_uid: focus.uid,
-          action: "advance",
-        },
-      },
-    );
-    applyAnswer(result, focus);
-  } catch (error) {
-    showStatus(error.message);
-  }
 }
 
 function readDrawerSort() {
@@ -1347,10 +1461,10 @@ async function handleRowAction(id, action) {
 }
 
 async function loadSession() {
-  state.view = await api(
-    `/app/sessions/${encodeURIComponent(state.sessionId)}?lookahead=${LOOKAHEAD}`,
-  );
-  syncTimeline({ follow: true, reset: true });
+  state.feedback = null;
+  state.elementsChoices = {};
+  state.elementsChoiceUid = null;
+  state.window = await api(sessionPath());
   renderSession();
 }
 

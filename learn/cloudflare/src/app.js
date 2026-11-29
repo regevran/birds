@@ -14,16 +14,16 @@ import { searchBirds } from "./trainer/search.js";
 import {
   SchedulerError,
   activeCapOf,
+  advanceView,
   cardFor,
   classifyCard,
   consume,
   completionPercent,
   createProfile,
   createSession,
-  historyView,
   markRetry,
   redo,
-  sessionView,
+  windowView,
 } from "./trainer/scheduler.js";
 import { ViewError, cardView } from "./trainer/views.js";
 
@@ -306,20 +306,19 @@ async function routeApp(request, env, url, cors, identity) {
   }
 
   const match = url.pathname.match(
-    /^\/app\/sessions\/([A-Za-z0-9_-]+)(?:\/(prepare|answer|rename|history))?$/,
+    /^\/app\/sessions\/([A-Za-z0-9_-]+)(?:\/(check|advance|rename))?$/,
   );
   if (!match) {
     throw new HttpError(404, "not_found", "not found");
   }
   const [, sessionId, action] = match;
-  const lookahead = viewLimit(url);
 
   if (!action) {
     if (method === "GET") {
       const profile = await loadProfile(env, identity);
       const session = await loadSession(env, identity, sessionId);
       return jsonResponse(
-        sessionView(catalog, profile.document, session.document, lookahead),
+        windowView(catalog, profile.document, session.document),
         200,
         cors,
       );
@@ -330,54 +329,25 @@ async function routeApp(request, env, url, cors, identity) {
     throw new HttpError(405, "method_not_allowed", "method not allowed");
   }
 
-  if (action === "prepare") {
-    if (method !== "POST") {
-      throw new HttpError(405, "method_not_allowed", "method not allowed");
-    }
-    return await prepareSession(env, identity, sessionId, lookahead, cors);
-  }
-
   if (action === "rename") {
     if (method !== "POST") {
       throw new HttpError(405, "method_not_allowed", "method not allowed");
     }
-    return await renameSession(
-      env,
-      identity,
-      sessionId,
-      request,
-      lookahead,
-      cors,
-    );
+    return await renameSession(env, identity, sessionId, request, cors);
   }
 
-  if (action === "answer") {
+  if (action === "check") {
     if (method !== "POST") {
       throw new HttpError(405, "method_not_allowed", "method not allowed");
     }
-    return await answerRequest(
-      env,
-      identity,
-      sessionId,
-      request,
-      lookahead,
-      cors,
-    );
+    return await checkRequest(env, identity, sessionId, request, cors);
   }
 
-  if (action === "history") {
-    if (method !== "GET") {
+  if (action === "advance") {
+    if (method !== "POST") {
       throw new HttpError(405, "method_not_allowed", "method not allowed");
     }
-    const session = await loadSession(env, identity, sessionId);
-    return jsonResponse(
-      historyView(catalog, session.document, {
-        before: historyBefore(url),
-        limit: historyLimit(url),
-      }),
-      200,
-      cors,
-    );
+    return await advanceRequest(env, identity, sessionId, request, cors);
   }
 
   throw new HttpError(404, "not_found", "not found");
@@ -395,46 +365,6 @@ async function searchRequest(request, cors) {
     200,
     cors,
   );
-}
-
-function viewLimit(url) {
-  const raw = url.searchParams.get("lookahead");
-  if (raw === null || raw === "") {
-    return undefined;
-  }
-  const limit = Number(raw);
-  if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
-    throw new HttpError(400, "invalid_request", "lookahead must be 1..20");
-  }
-  return limit;
-}
-
-function historyBefore(url) {
-  const raw = url.searchParams.get("before");
-  if (raw === null || raw === "") {
-    return undefined;
-  }
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 0) {
-    throw new HttpError(
-      400,
-      "invalid_request",
-      "before must be a non-negative integer",
-    );
-  }
-  return value;
-}
-
-function historyLimit(url) {
-  const raw = url.searchParams.get("limit");
-  if (raw === null || raw === "") {
-    return undefined;
-  }
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1 || value > 50) {
-    throw new HttpError(400, "invalid_request", "limit must be 1..50");
-  }
-  return value;
 }
 
 async function cardViewRequest(request, cors) {
@@ -758,31 +688,13 @@ async function createSessionRequest(env, identity, request, cors) {
     session,
   );
   return jsonResponse(
-    sessionView(catalog, profile.document, session),
+    windowView(catalog, profile.document, session),
     201,
     cors,
   );
 }
 
-async function prepareSession(env, identity, sessionId, lookahead, cors) {
-  const profile = await loadProfile(env, identity);
-  await ensureDefaultSession(env, identity, profile);
-  const session = await loadSession(env, identity, sessionId);
-  session.document.updated_at = new Date().toISOString();
-  await writeJsonObject(
-    env.PROGRESS,
-    sessionKey(identity, sessionId),
-    session.document,
-    session.revision,
-  );
-  return jsonResponse(
-    sessionView(catalog, profile.document, session.document, lookahead),
-    200,
-    cors,
-  );
-}
-
-async function renameSession(env, identity, sessionId, request, lookahead, cors) {
+async function renameSession(env, identity, sessionId, request, cors) {
   const body = requireObjectBody(await readJson(request));
   if (!Object.hasOwn(body, "name")) {
     throw new HttpError(
@@ -826,7 +738,7 @@ async function renameSession(env, identity, sessionId, request, lookahead, cors)
     session.revision,
   );
   return jsonResponse(
-    sessionView(catalog, profile.document, session.document, lookahead),
+    windowView(catalog, profile.document, session.document),
     200,
     cors,
   );
@@ -847,7 +759,7 @@ async function deleteSession(env, identity, sessionId, cors) {
   return new Response(null, { status: 204, headers: cors });
 }
 
-async function answerRequest(env, identity, sessionId, request, lookahead, cors) {
+async function submitAnswer(env, identity, sessionId, request) {
   const body = requireObjectBody(await readJson(request));
   const profile = await loadProfile(env, identity);
   const session = await loadSession(env, identity, sessionId);
@@ -864,13 +776,12 @@ async function answerRequest(env, identity, sessionId, request, lookahead, cors)
     throw new HttpError(
       409,
       "not_current",
-      "an unseen card can only be answered at the frontier",
+      "only the current card can be checked",
     );
   }
   const card = position.card;
   const view = cardFor(catalog, card);
   const action = String(body.action ?? "");
-  const mode = position.kind === "history" ? "redo" : "live";
 
   let feedback = null;
 
@@ -941,15 +852,46 @@ async function answerRequest(env, identity, sessionId, request, lookahead, cors)
     profile.revision,
   );
 
+  return { feedback, cardUid, profile, session };
+}
+
+async function checkRequest(env, identity, sessionId, request, cors) {
+  const outcome = await submitAnswer(env, identity, sessionId, request);
   return jsonResponse(
     {
-      feedback,
-      mode,
-      session: sessionView(
+      feedback: outcome.feedback,
+      window: windowView(
+        catalog,
+        outcome.profile.document,
+        outcome.session.document,
+        outcome.cardUid,
+      ),
+    },
+    200,
+    cors,
+  );
+}
+
+async function advanceRequest(env, identity, sessionId, request, cors) {
+  const body = requireObjectBody(await readJson(request));
+  const cardUid = String(body.card_uid ?? "");
+  if (!cardUid) {
+    throw new HttpError(400, "invalid_request", "card_uid is required");
+  }
+  const delta = body.delta;
+  if (!Number.isInteger(delta)) {
+    throw new HttpError(400, "invalid_request", "delta must be an integer");
+  }
+  const profile = await loadProfile(env, identity);
+  const session = await loadSession(env, identity, sessionId);
+  return jsonResponse(
+    {
+      window: advanceView(
         catalog,
         profile.document,
         session.document,
-        lookahead,
+        cardUid,
+        delta,
       ),
     },
     200,

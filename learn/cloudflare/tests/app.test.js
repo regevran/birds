@@ -78,54 +78,68 @@ function sessionId(view) {
   return view.session.session_id;
 }
 
-function answerBody(view) {
-  const current = view.current;
-  const bird = catalog.bird(current.card.species_id);
-  switch (current.type) {
+function answerBody(window) {
+  const focus = window.focus;
+  const bird = catalog.bird(focus.card.species_id);
+  switch (focus.type) {
     case "L":
       return { action: "advance" };
     case "E":
       return {
         action: "answer",
         choices: Object.fromEntries(
-          current.card.rows.map((row) => [
+          focus.card.rows.map((row) => [
             row.element_id,
             catalog.element(row.element_id).he,
           ]),
         ),
       };
     case "R": {
-      const accepted = catalog.birdsWithHebrew(current.card.hebrew);
+      const accepted = catalog.birdsWithHebrew(focus.card.hebrew);
       return { action: "answer", choice: accepted[0].species_id };
     }
     case "C":
     case "F":
       return { action: "answer", response: bird.latin };
     default:
-      throw new Error(`unsupported card type ${current.type}`);
+      throw new Error(`unsupported card type ${focus.type}`);
   }
 }
 
-async function answer(env, token, view, body) {
+async function currentWindow(env, token, window) {
   const response = await appRequest(
     env,
     token,
-    `/app/sessions/${sessionId(view)}/answer`,
-    {
-      method: "POST",
-      body: { card_uid: view.current.uid, ...body },
-    },
+    `/app/sessions/${sessionId(window)}`,
   );
   assert.equal(response.status, 200);
   return response.document;
 }
 
-async function advanceTo(env, token, view, type) {
-  while (view.current && view.current.type !== type) {
-    view = (await answer(env, token, view, answerBody(view))).session;
+async function answer(env, token, window, body) {
+  const response = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(window)}/check`,
+    {
+      method: "POST",
+      body: { card_uid: window.focus.uid, ...body },
+    },
+  );
+  assert.equal(response.status, 200);
+  return {
+    feedback: response.document.feedback,
+    checked: response.document.window,
+    window: await currentWindow(env, token, window),
+  };
+}
+
+async function advanceTo(env, token, window, type) {
+  while (window.focus && window.focus.type !== type) {
+    window = (await answer(env, token, window, answerBody(window))).window;
   }
-  assert.equal(view.current?.type, type);
-  return view;
+  assert.equal(window.focus?.type, type);
+  return window;
 }
 
 test("the app creates a profile lazily in the user's scope", async () => {
@@ -344,24 +358,24 @@ test("sessions are independent and answering does not require selection", async 
   const answered = await appRequest(
     env,
     token,
-    `/app/sessions/${firstId}/answer`,
+    `/app/sessions/${firstId}/check`,
     {
       method: "POST",
-      body: { card_uid: first.current.uid, action: "advance" },
+      body: { card_uid: first.focus.uid, action: "advance" },
     },
   );
   assert.equal(answered.status, 200);
-  assert.equal(answered.document.session.current.type, "E");
+  const afterFirst = await currentWindow(env, token, first);
+  assert.equal(afterFirst.focus.type, "E");
 
-  const prepared = await appRequest(
+  const secondView = await appRequest(
     env,
     token,
-    `/app/sessions/${secondId}/prepare`,
-    { method: "POST" },
+    `/app/sessions/${secondId}`,
   );
-  assert.equal(prepared.status, 200);
-  assert.equal(prepared.document.session.session_id, secondId);
-  assert.equal(prepared.document.current.type, "L");
+  assert.equal(secondView.status, 200);
+  assert.equal(secondView.document.session.session_id, secondId);
+  assert.equal(secondView.document.focus.type, "L");
 
   const openRoute = await appRequest(
     env,
@@ -480,26 +494,26 @@ test("a full L-E-R-C-F chain completes the session", async () => {
   const token = await tokenFor();
   let view = await createSession(env, token);
 
-  assert.equal(view.current.type, "L");
-  assert.equal(view.current.card.species_id, SPECIES);
+  assert.equal(view.focus.type, "L");
+  assert.equal(view.focus.card.species_id, SPECIES);
   assert.equal(view.session.pending_size, 0);
 
   let response = await answer(env, token, view, { action: "advance" });
   assert.equal(response.feedback, null);
-  view = response.session;
-  assert.equal(view.current.type, "E");
+  view = response.window;
+  assert.equal(view.focus.type, "E");
 
   response = await answer(env, token, view, answerBody(view));
   assert.equal(response.feedback.kind, "elements");
   assert.equal(response.feedback.correct, response.feedback.total);
-  view = response.session;
-  assert.equal(view.current.type, "R");
+  view = response.window;
+  assert.equal(view.focus.type, "R");
 
   response = await answer(env, token, view, answerBody(view));
   assert.equal(response.feedback.kind, "recognize");
   assert.equal(response.feedback.result.correct, true);
-  view = response.session;
-  assert.equal(view.current.type, "C");
+  view = response.window;
+  assert.equal(view.focus.type, "C");
 
   response = await answer(env, token, view, {
     action: "answer",
@@ -507,18 +521,18 @@ test("a full L-E-R-C-F chain completes the session", async () => {
   });
   assert.equal(response.feedback.kind, "latin");
   assert.equal(response.feedback.result.outcome, "correct");
-  view = response.session;
-  assert.equal(view.current.type, "F");
+  view = response.window;
+  assert.equal(view.focus.type, "F");
 
   response = await answer(env, token, view, {
     action: "answer",
     response: "  acrocephalus   AGRICOLA ",
   });
   assert.equal(response.feedback.result.outcome, "correct");
-  assert.equal(response.session.current, null);
-  assert.equal(response.session.session.status, "completed");
-  assert.equal(response.session.session.session_card_count, 5);
-  assert.equal(response.session.session.percent_completed, 100);
+  assert.equal(response.window.focus, null);
+  assert.equal(response.window.session.status, "completed");
+  assert.equal(response.window.session.session_card_count, 5);
+  assert.equal(response.window.session.percent_completed, 100);
 
   const profile = await appRequest(env, token, "/app/profile");
   assert.equal(profile.document.global_counter, 5);
@@ -530,7 +544,7 @@ test("a first wrong R answer is retried without consuming", async () => {
   let view = await createSession(env, token);
   view = await advanceTo(env, token, view, "R");
 
-  const wrong = view.current.card.options.find(
+  const wrong = view.focus.card.options.find(
     (option) => option.species_id !== SPECIES,
   );
   let response = await answer(env, token, view, {
@@ -539,18 +553,18 @@ test("a first wrong R answer is retried without consuming", async () => {
   });
   assert.equal(response.feedback.kind, "retry");
   assert.equal(response.feedback.chosen, wrong.latin);
-  view = response.session;
-  assert.equal(view.current.type, "R");
-  assert.equal(view.current.attempt, 2);
-  assert.equal(view.current.retry, true);
+  view = response.window;
+  assert.equal(view.focus.type, "R");
+  assert.equal(view.focus.attempt, 2);
+  assert.equal(view.focus.retry, true);
   assert.equal(view.session.session_card_count, 2);
   assert.equal(view.session.global_counter, 2);
 
   response = await answer(env, token, view, answerBody(view));
   assert.equal(response.feedback.kind, "recognize");
   assert.equal(response.feedback.result.correct, true);
-  assert.equal(response.session.current.type, "C");
-  assert.equal(response.session.session.session_card_count, 3);
+  assert.equal(response.window.focus.type, "C");
+  assert.equal(response.window.session.session_card_count, 3);
 });
 
 test("a C near miss moves the card back", async () => {
@@ -565,8 +579,8 @@ test("a C near miss moves the card back", async () => {
   });
   assert.equal(response.feedback.kind, "latin");
   assert.equal(response.feedback.result.outcome, "near_miss");
-  view = response.session;
-  assert.equal(view.current.type, "C");
+  view = response.window;
+  assert.equal(view.focus.type, "C");
   assert.equal(view.session.session_card_count, 4);
 
   const profile = await appRequest(env, token, "/app/profile");
@@ -583,9 +597,9 @@ test("a second wrong F answer falls back to C", async () => {
     response: "Corvus corax",
   });
   assert.equal(response.feedback.kind, "retry");
-  view = response.session;
-  assert.equal(view.current.type, "F");
-  assert.equal(view.current.attempt, 2);
+  view = response.window;
+  assert.equal(view.focus.type, "F");
+  assert.equal(view.focus.attempt, 2);
 
   response = await answer(env, token, view, {
     action: "answer",
@@ -593,7 +607,7 @@ test("a second wrong F answer falls back to C", async () => {
   });
   assert.equal(response.feedback.kind, "latin");
   assert.equal(response.feedback.result.outcome, "wrong");
-  assert.equal(response.session.current.type, "C");
+  assert.equal(response.window.focus.type, "C");
 
   const profile = await appRequest(env, token, "/app/profile");
 });
@@ -606,7 +620,7 @@ test("a card that is no longer current is rejected", async () => {
   const response = await appRequest(
     env,
     token,
-    `/app/sessions/${sessionId(view)}/answer`,
+    `/app/sessions/${sessionId(view)}/check`,
     {
       method: "POST",
       body: { card_uid: "c_not-current", action: "advance" },
@@ -709,41 +723,85 @@ test("seeded sessions are reproducible through the API", async () => {
   const first = await createSession(env, token, { name: null });
   const second = await createSession(env, token, { name: null });
 
-  assert.deepEqual(
-    first.lookahead.map((item) => [item.type, item.hebrew]),
-    second.lookahead.map((item) => [item.type, item.hebrew]),
-  );
+  const strip = (window) =>
+    window.cards.map((card) => [
+      card.list,
+      card.position,
+      card.type,
+      card.hebrew,
+    ]);
+  assert.deepEqual(strip(first), strip(second));
 });
 
 test("answering a history card is a redo and keeps the future", async () => {
   const env = makeEnv();
   const token = await tokenFor();
   let view = await createSession(env, token);
-  const firstUid = view.current.uid;
+  const firstUid = view.focus.uid;
 
   let response = await answer(env, token, view, { action: "advance" });
-  view = response.session;
-  const currentUid = view.current.uid;
+  view = response.window;
+  const currentUid = view.focus.uid;
   const queueSize = view.session.queue_size;
   const historySize = view.session.history_size;
 
   const redo = await appRequest(
     env,
     token,
-    `/app/sessions/${sessionId(view)}/answer`,
+    `/app/sessions/${sessionId(view)}/check`,
     {
       method: "POST",
       body: { card_uid: firstUid, action: "advance" },
     },
   );
   assert.equal(redo.status, 200);
-  assert.equal(redo.document.mode, "redo");
-  assert.equal(redo.document.session.current.uid, currentUid);
-  assert.equal(redo.document.session.session.queue_size, queueSize);
-  assert.equal(redo.document.session.session.history_size, historySize);
+  assert.equal(redo.document.window.focus.uid, firstUid);
+  assert.equal(redo.document.window.focus.list, "history");
+  assert.equal(
+    redo.document.window.cards.find(
+      (card) => card.list === "queue" && card.position === 0,
+    ).uid,
+    currentUid,
+  );
+  assert.equal(redo.document.window.session.queue_size, queueSize);
+  assert.equal(redo.document.window.session.history_size, historySize);
 });
 
-test("an unseen card that is not the frontier cannot be answered", async () => {
+test("check centres the window on the checked card; advance moves off it", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  const view = await createSession(env, token);
+  const firstUid = view.focus.uid;
+
+  const checked = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/check`,
+    { method: "POST", body: { card_uid: firstUid, action: "advance" } },
+  );
+  assert.equal(checked.status, 200);
+  assert.equal(checked.document.window.focus.uid, firstUid);
+  assert.equal(checked.document.window.focus.list, "history");
+  assert.equal(checked.document.window.focus.position, 0);
+  const cards = checked.document.window.cards;
+  const focusPosition = cards.findIndex((card) => card.uid === firstUid);
+  const next = cards[focusPosition + 1];
+  assert.equal(next.list, "queue");
+  assert.equal(next.position, 0);
+
+  const advance = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/advance`,
+    { method: "POST", body: { card_uid: firstUid, delta: 1 } },
+  );
+  assert.equal(advance.status, 200);
+  assert.equal(advance.document.window.focus.uid, next.uid);
+  assert.equal(advance.document.window.focus.list, "queue");
+  assert.equal(advance.document.window.focus.position, 0);
+});
+
+test("advance may focus a future card; check on it is not_current", async () => {
   const env = makeEnv();
   const token = await tokenFor();
   const view = await createSession(env, token);
@@ -751,35 +809,74 @@ test("an unseen card that is not the frontier cannot be answered", async () => {
   const document = await (await env.PROGRESS.get(key)).json();
   const future = document.queue[1];
 
-  const response = await appRequest(
+  const advance = await appRequest(
     env,
     token,
-    `/app/sessions/${sessionId(view)}/answer`,
-    {
-      method: "POST",
-      body: { card_uid: future.uid, action: "advance" },
-    },
+    `/app/sessions/${sessionId(view)}/advance`,
+    { method: "POST", body: { card_uid: future.uid, delta: 0 } },
   );
-  assert.equal(response.status, 409);
-  assert.equal(response.document.error, "not_current");
+  assert.equal(advance.status, 200);
+  assert.equal(advance.document.window.focus.uid, future.uid);
+  assert.equal(advance.document.window.focus.list, "queue");
+  assert.equal(advance.document.window.focus.position, 1);
+
+  const check = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/check`,
+    { method: "POST", body: { card_uid: future.uid, action: "advance" } },
+  );
+  assert.equal(check.status, 409);
+  assert.equal(check.document.error, "not_current");
 });
 
-test("the session history endpoint pages completed cards", async () => {
+test("redo then advance returns the next timeline card, not the current card", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  let view = await createSession(env, token);
+  const learnUid = view.focus.uid;
+  view = (await answer(env, token, view, answerBody(view))).window;
+  view = (await answer(env, token, view, answerBody(view))).window;
+
+  const checked = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/check`,
+    { method: "POST", body: { card_uid: learnUid, action: "advance" } },
+  );
+  assert.equal(checked.status, 200);
+  assert.equal(checked.document.window.focus.uid, learnUid);
+  assert.equal(checked.document.window.focus.list, "history");
+  const currentCard = checked.document.window.cards.find(
+    (card) => card.list === "queue" && card.position === 0,
+  );
+  assert.ok(currentCard);
+
+  const advance = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/advance`,
+    { method: "POST", body: { card_uid: learnUid, delta: 1 } },
+  );
+  assert.equal(advance.status, 200);
+  assert.equal(advance.document.window.focus.type, "E");
+  assert.equal(advance.document.window.focus.list, "history");
+  assert.notEqual(advance.document.window.focus.uid, currentCard.uid);
+});
+
+test("a session read carries a window at the current card", async () => {
   const env = makeEnv();
   const token = await tokenFor();
   const view = await createSession(env, token);
-  await answer(env, token, view, { action: "advance" });
-
-  const response = await appRequest(
+  const read = await appRequest(
     env,
     token,
-    `/app/sessions/${sessionId(view)}/history?limit=5`,
+    `/app/sessions/${sessionId(view)}`,
   );
-  assert.equal(response.status, 200);
-  assert.equal(response.document.history_size, 1);
-  assert.equal(response.document.entries.length, 1);
-  assert.equal(response.document.entries[0].type, "L");
-  assert.equal(response.document.entries[0].result, "advance");
+  assert.equal(read.status, 200);
+  assert.equal(read.document.focus.uid, view.focus.uid);
+  assert.equal(read.document.focus.list, "queue");
+  assert.equal(read.document.focus.position, 0);
 });
 
 test("a wrong redo of a completed card rewinds the future", async () => {
@@ -787,21 +884,21 @@ test("a wrong redo of a completed card rewinds the future", async () => {
   const token = await tokenFor();
   let view = await createSession(env, token);
   let response = await answer(env, token, view, { action: "advance" });
-  view = response.session;
+  view = response.window;
   response = await answer(env, token, view, answerBody(view));
-  view = response.session;
-  const recognizeUid = view.current.uid;
-  const wrong = view.current.card.options.find(
-    (option) => option.species_id !== view.current.card.species_id,
+  view = response.window;
+  const recognizeUid = view.focus.uid;
+  const wrong = view.focus.card.options.find(
+    (option) => option.species_id !== view.focus.card.species_id,
   );
   response = await answer(env, token, view, answerBody(view));
-  view = response.session;
-  assert.equal(view.current.type, "C");
+  view = response.window;
+  assert.equal(view.focus.type, "C");
 
   const redo = await appRequest(
     env,
     token,
-    `/app/sessions/${sessionId(view)}/answer`,
+    `/app/sessions/${sessionId(view)}/check`,
     {
       method: "POST",
       body: {
@@ -812,13 +909,16 @@ test("a wrong redo of a completed card rewinds the future", async () => {
     },
   );
   assert.equal(redo.status, 200);
-  assert.equal(redo.document.mode, "redo");
-  const session = redo.document.session;
-  assert.equal(session.current.type, "L");
-  assert.equal(session.session.history_size, 3);
-  assert.deepEqual(
-    session.history_tail.map((entry) => [entry.type, entry.result]).at(-1),
-    ["R", "wrong"],
+  const window = redo.document.window;
+  assert.equal(window.session.history_size, 3);
+  const redone = window.cards.find((card) => card.uid === recognizeUid);
+  assert.equal(redone.type, "R");
+  assert.equal(redone.result, "wrong");
+  assert.equal(
+    window.cards.find(
+      (card) => card.list === "queue" && card.position === 0,
+    ).type,
+    "L",
   );
 });
 

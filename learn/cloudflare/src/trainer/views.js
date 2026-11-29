@@ -127,12 +127,12 @@ function elementOptions(catalog, element, seed) {
       continue;
     }
     seen.add(other.he);
-    distractors.push(other.he);
+    distractors.push(other);
   }
 
   const next = seededRandom(`${seed}:${element.element_id}`);
   const chosen = shuffle(distractors, next).slice(0, OPTION_COUNT - 1);
-  return shuffle([element.he, ...chosen], next);
+  return shuffle([element, ...chosen], next);
 }
 
 function elementsView(catalog, bird, seed) {
@@ -151,21 +151,32 @@ function elementsView(catalog, bird, seed) {
       order.push(part.element_id);
       latinForms.set(part.element_id, []);
     }
-    latinForms.get(part.element_id).push(part.latin);
+    const forms = latinForms.get(part.element_id);
+    if (!forms.some((form) => form.toLowerCase() === part.latin.toLowerCase())) {
+      forms.push(part.latin);
+    }
   }
 
   return {
     card_type: "E",
     species_id: bird.species_id,
-    family: bird.family,
     latin: bird.latin,
+    english: bird.english,
+    hebrew: bird.hebrew,
+    family: bird.family,
+    family_he: bird.family_he,
+    order: bird.order,
+    status: bird.status,
+    status_categories: bird.status_categories,
     rows: order.map((elementId) => {
       const element = catalog.element(elementId);
+      const options = elementOptions(catalog, element, seed);
       return {
         element_id: elementId,
         latin_forms: latinForms.get(elementId),
         theme: element.theme,
-        options: elementOptions(catalog, element, seed),
+        options: options.map((option) => option.he),
+        option_glosses: options.map((option) => option.en),
       };
     }),
   };

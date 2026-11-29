@@ -1,9 +1,11 @@
 # Progress Worker
 
-Status: implemented locally; 105 Node tests. The deployed Worker is old: it
+Status: implemented locally; 112 Node tests. The deployed Worker is old: it
 predates the v2 `users.json` and the tests-scope removal. Do not upload the new
 `users.json` until a v2 Worker is deployed. The Worker provides `/fs` (scoped
-files) and `/app` (trainer); the CLI uses it fully. Endpoints:
+files) and `/app` (trainer). The browser uses the window API; the Python CLI
+still targets the removed session routes and is intentionally broken until a
+later pass. Endpoints:
 `learn/WORKER-API.md`; trainer behaviour: `learn-reference.md`.
 
 ## Shape
@@ -37,13 +39,20 @@ images only. Images are not committed; the source is pinned in
 ## Documents
 
 `profile.json`: schema and app version, id/name, timestamps, `settings`
-(`active_cap` default 7, `lookahead_target`, `out_of_scope_reviews`,
-`show_bridge`), `global_counter`. No mastery table.
+(`active_cap` default 7, `out_of_scope_reviews`, `show_bridge`),
+`global_counter`. No mastery table.
 
 `session.json`: identity, `skill`, `status`, `filter` (families, orders,
 genera, statuses, search), `created_from`, settings, seed, initial pool,
-`pending` (ordered per-bird groups), `queue` (frontier `queue[0]`) and
-`history` (`{card, result, at}`). Schema v2 only; no migration.
+`pending` (ordered per-bird groups), `queue` (unseen; `queue[0]` is current)
+and `history` (`{card, result, at}`). Schema v2 only; no migration.
+
+## Navigation
+
+The session state is `history` (completed, oldest first) plus `queue`; windows
+are pure slices of their concatenation. `check` mutates, `advance` reads.
+Shapes and rules are in `learn/WORKER-API.md`; the browser keeps only the last
+window plus feedback, with no cursor or history pages.
 
 ## Accounts and tokens
 
@@ -59,18 +68,19 @@ genera, statuses, search), `created_from`, settings, seed, initial pool,
 ## Concurrency
 
 The R2 ETag is the revision (`X-Revision`, `If-Match`). Two clients on one
-session see each other's progress. Answer uid classification: frontier live,
-history redo, unseen non-frontier `409 not_current`, unknown `409 stale_card`.
-A stale write is `412`; the client reloads.
+session see each other's progress. Check classification and `not_current` /
+`stale_card` are in `learn/WORKER-API.md`; `advance` is read-only. A stale
+write is `412`; the client reloads.
 
 ## Clients and tests
 
 - Python: `foundation/cloud.py` (`login`, `CloudFiles`, `CloudApp`);
   credentials `~/.birds_trainer.json`; selected session
-  `~/.birds_trainer_state.json`.
+  `~/.birds_trainer_state.json`. It still targets the removed session routes.
 - Browser: `learn/web`, same `/app`; L, search, session creation and drawer,
-  timeline, history/redo and thin E/R/C/F forms.
-- Node tests: `learn-worker-test` (105) with an in-memory R2 binding. Python:
+  Worker-owned window timeline, redo, the designed L/E faces and thin R/C/F
+  forms.
+- Node tests: `learn-worker-test` (112) with an in-memory R2 binding. Python:
   117 tests; live Worker tests use local `wrangler dev` and skip without
   `BIRDS_TEST_*`.
 

@@ -12,6 +12,11 @@ Run without arguments for the interactive client. `--help` (or `-h`) prints
 the terse usage and command list. Per-command help is available with
 `<command> --help` or `help <command>`; this file keeps the longer explanations.
 
+> **Session commands are temporarily out of date.** The Worker now exposes
+> session navigation as `check`/`advance` windows; the CLI still targets the
+> removed session routes. Search and stateless-card commands are unaffected.
+> The CLI will get a window-API pass separately.
+
 ## Login and the Worker
 
 Progress, search, card views and grading live in the Cloudflare Worker.

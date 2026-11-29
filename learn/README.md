@@ -42,12 +42,13 @@ score; R asks for the Latin name; C asks for a typed Latin name with a
 scaffold; F asks for a typed Latin name with no scaffold. Search matches names
 and taxonomy plus the meanings of a bird's etymology parts; results show the
 matching element and text and list the matching element entries. Search, card
-views and grading require a stored login and a reachable Worker. The browser
-client has the L card, search, session creation and drawer, the look-ahead
-timeline, history/redo and thin E/R/C/F forms; the card-face design pass, card
-runs and the reader are next. V cards and hints are deferred. There are 117
-Python tests (three live Worker tests skip unless configured) and 105 Worker
-tests.
+views and grading require a stored login and a reachable Worker. The CLI
+session flow still targets the removed session routes and is out of date until
+its window-API pass. The browser client has the L card, search, session
+creation and drawer, the Worker-owned window timeline, redo and thin E/R/C/F
+forms; the card-face design pass, card runs and the reader are next. V cards
+and hints are deferred. There are 117 Python tests (three live Worker tests
+skip unless configured) and 112 Worker tests.
 
 ## Progress Worker
 

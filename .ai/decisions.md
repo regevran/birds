@@ -29,14 +29,12 @@ in the canonical files; superseded drafts are in git history.
   species.
 - Sessions are independent Worker documents; there is no active session. Each
   client selects one locally. `default` always exists, has no filters and is
-  protected.
-- A session stores `pending` per-bird card groups, `queue` (frontier
-  `queue[0]`) and `history`. Pulling a bird moves its group into the queue;
-  invalidation pours cards back.
-- History is linear. The answer route classifies a submitted uid: frontier =
-  live, history = redo, unseen non-frontier = `409`, unknown = `409`. A
-  correct redo records only; a wrong redo truncates the future, pours cards
-  back and re-applies the retry.
+  protected. Documents and scheduling: `learn-reference.md`; Worker state and
+  storage: `learn-cloudflare.md`.
+- History is linear. A correct redo records only; a wrong redo truncates the
+  future, pours cards back and re-applies the retry.
+- Navigation is Worker-owned: the client holds only the last window, not a
+  cursor. Details: `learn/WORKER-API.md`, `learn-cloudflare.md`.
 - No passing/mastery table and no review levels. A correct F completes a
   bird's chain. Progress is the share of the session's birds with no pending
   or queued cards; `global_counter` is the shared scheduling seed.
@@ -49,31 +47,24 @@ in the canonical files; superseded drafts are in git history.
   chain is the session's order; other orderings are future series, not card
   types.
 - UI: book-like paper, Hebrew RTL with Latin/English LTR. The look-ahead is a
-  fixed-centre timeline: three history, three future. Cards show `(type)
-  Hebrew`, never Latin; completed cards dim; text and boxes size 20·15·11·9 px
-  toward the centre. The centre slot is a fixed 210 px; step arrows are fixed
-  and pinned to the connector line; cards paint above them. Clicking the
-  centre collapses to a monocular icon. The main card follows the focus.
+  fixed-centre window; completed cards dim, the live card is marked, and the
+  main card follows the focus. The browser stops its arrows at the live card,
+  so future cards stay covered. Details: `learn-ui.md`.
 - The illustration is always visible, F included, so picture→Latin is
   accepted. A reader speaks visible names (Latin required; English/Hebrew
   later).
 - Browser media: no image binaries in git. The set is generated from the
   pinned CC BY 4.0 source, resized to 512 px WebP and served by a public
   Worker route. The footer carries one linked credit line.
-- Scope: the CLI covers L/E/R/C/F. The browser has L, search, session creation
-  and the session drawer, the timeline, history/redo and thin E/R/C/F forms;
-  E/R/C/F face design is complete, implementation and card runs remain.
-- Card faces are bilingual (Hebrew-major, English-minor) and force shared
-  blocks: L/E share the identity block (Latin 40 px, names 23 px); R/C/F share
-  the prompt block (Hebrew 46 px, English 16 px). The frame and non-card
-  elements are fixed; C and F reserve three answer rows with the input in the
-  middle, R reserves its hint line. C types in its scaffold. F is מבחן / Test.
-  Illustrations use one fixed 285×300 plate with `object-fit: contain`;
-  source aspect ratios vary but never drive the card height. The card foot is
-  pinned with Next and Previous at opposite ends; Previous mirrors the
-  timeline's back arrow, and Next shares one forward action with the
-  timeline's next arrow (review step, or live-card advance). The search region yields space on shorter windows so
-  the fixed card keeps its margin. The palette stays provisional until the
+- Scope: the browser has L, search, session creation and the session drawer,
+  the Worker-owned window timeline, redo, the designed L/E faces and thin R/C/F
+  forms; E/R/C/F face design is complete, implementation and card runs remain.
+  The Python CLI targets the removed session routes and is intentionally
+  broken until a later pass.
+- Card faces are bilingual (Hebrew-major, English-minor), share the L/E
+  identity block and the R/C/F prompt block, and keep a fixed frame and
+  illustration plate; F is מבחן / Test. The card foot mirrors the timeline
+  navigation. Details: `learn-ui.md`. The palette stays provisional until the
   flow is implemented.
 - Client and Worker share one version; deploy together.
 

@@ -34,20 +34,28 @@ test("L view exposes names, parts, bridge and whole names", () => {
 
 test("E view has one row per element with same-theme options", () => {
   const elements = view("acrocephalus-agricola", "E");
+  assert.equal(elements.english, "Paddyfield warbler");
+  assert.equal(elements.family_he, "קניתיים");
+  assert.equal(elements.order, "Passeriformes");
+  assert.equal(elements.status, "A");
+  assert.deepEqual(elements.status_categories, ["accidental"]);
   assert.deepEqual(
     elements.rows.map((row) => row.element_id),
     ["acro", "cephalus", "agri", "cola"],
   );
   for (const row of elements.rows) {
-    const correct = catalog.element(row.element_id).he;
+    const element = catalog.element(row.element_id);
+    const correct = element.he;
     assert.ok(row.options.includes(correct));
     assert.equal(row.options.length, new Set(row.options).size);
     assert.ok(row.options.length >= 2);
     assert.ok(row.options.length <= 5);
+    assert.equal(row.option_glosses.length, row.options.length);
+    assert.equal(row.option_glosses[row.options.indexOf(correct)], element.en);
     const themeGlosses = new Set(
       [...catalog.elements.values()]
-        .filter((element) => element.theme === row.theme)
-        .map((element) => element.he),
+        .filter((other) => other.theme === row.theme)
+        .map((other) => other.he),
     );
     assert.ok(row.options.every((option) => themeGlosses.has(option)));
   }
@@ -59,6 +67,14 @@ test("E view has one row per element with same-theme options", () => {
     same.rows.map((row) => row.options),
   );
   assert.throws(() => view("turdus-merula", "E"), ViewError);
+});
+
+test("E view shows a repeated element form once", () => {
+  const elements = view("nycticorax-nycticorax", "E");
+  assert.deepEqual(
+    elements.rows.map((row) => row.latin_forms),
+    [["Nycti"], ["corax"]],
+  );
 });
 
 test("R view uses taxonomic distractors and is seeded", () => {
