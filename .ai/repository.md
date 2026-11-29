@@ -73,7 +73,8 @@ Workflows: `cmake --workflow --preset data|book`; help:
 - **Python CLI:** 117 tests (3 live Worker tests skip unless configured).
 - **Browser:** shell, L card, search results/panel, session creation and the
   session drawer, fixed-centre look-ahead, history/redo and thin E/R/C/F
-  forms. Pending: card-face design, card runs, settings, reader.
+  forms. Card-face design is complete; faces are being implemented (L done).
+  Pending: E/R/C/F implementation, card runs, settings, reader.
 - **Illustrations:** 565/565 generated and uploaded to local and remote R2.
   The public media route is in the new Worker, so remote serving waits for the
   deployment.

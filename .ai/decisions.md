@@ -62,7 +62,19 @@ in the canonical files; superseded drafts are in git history.
   Worker route. The footer carries one linked credit line.
 - Scope: the CLI covers L/E/R/C/F. The browser has L, search, session creation
   and the session drawer, the timeline, history/redo and thin E/R/C/F forms;
-  E/R/C/F face design and card runs remain.
+  E/R/C/F face design is complete, implementation and card runs remain.
+- Card faces are bilingual (Hebrew-major, English-minor) and force shared
+  blocks: L/E share the identity block (Latin 40 px, names 23 px); R/C/F share
+  the prompt block (Hebrew 46 px, English 16 px). The frame and non-card
+  elements are fixed; C and F reserve three answer rows with the input in the
+  middle, R reserves its hint line. C types in its scaffold. F is מבחן / Test.
+  Illustrations use one fixed 285×300 plate with `object-fit: contain`;
+  source aspect ratios vary but never drive the card height. The card foot is
+  pinned with Next and Previous at opposite ends; Previous mirrors the
+  timeline's back arrow, and Next shares one forward action with the
+  timeline's next arrow (review step, or live-card advance). The search region yields space on shorter windows so
+  the fixed card keeps its margin. The palette stays provisional until the
+  flow is implemented.
 - Client and Worker share one version; deploy together.
 
 ## Storage and accounts

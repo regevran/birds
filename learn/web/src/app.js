@@ -224,8 +224,12 @@ function renderCard(current) {
     </div>
     <div class="card-foot">
       <button class="next" id="next" type="button">Next <span class="arrow">→</span></button>
+      <button class="prev" id="prev" type="button" ${state.cursor > 0 ? "" : "disabled"}>
+        <span class="arrow">←</span> Previous
+      </button>
     </div>`;
   $("#next").addEventListener("click", next);
+  $("#prev").addEventListener("click", () => stepCursor(-1));
 }
 
 /* Thin functional faces for E/R/C/F. They carry content and submit the real
@@ -612,7 +616,7 @@ function renderTimeline({ shift = 0 } = {}) {
     ${right}
   `;
   $("#timeline-prev").addEventListener("click", () => stepCursor(-1));
-  $("#timeline-next").addEventListener("click", () => stepCursor(1));
+  $("#timeline-next").addEventListener("click", () => next());
   $("#timeline-lens").addEventListener("click", () => {
     state.lookaheadCollapsed = !state.lookaheadCollapsed;
     renderTimeline();
@@ -968,9 +972,20 @@ function applyAnswer(result, submitted) {
   }
 }
 
+/* One forward action for the card Next button and the timeline next arrow.
+ * While reviewing history it moves the focus forward; at the live L card it
+ * posts the advance. The timeline arrow is disabled at the live card, so only
+ * the card button advances the session there. */
 async function next() {
   const focus = focusedEntry();
-  if (!focus || focus.type !== "L") {
+  if (!focus) {
+    return;
+  }
+  if (focus.kind === "history") {
+    await stepCursor(1);
+    return;
+  }
+  if (focus.type !== "L") {
     return;
   }
   clearStatus();

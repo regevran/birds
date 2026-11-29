@@ -37,11 +37,6 @@ body.opt-b .parts {
   background: rgba(239, 223, 192, .25);
   border: 1px solid var(--hairline); border-radius: 4px;
 }
-body.opt-b .sticker {
-  padding: 10px 10px 6px;
-  background: rgba(239, 223, 192, .55);
-  border: 1px solid var(--hairline); border-radius: 6px;
-}
 body.opt-b .next {
   font-family: var(--font-body); font-size: 13px; font-weight: 600;
   letter-spacing: .02em; text-transform: none; padding: 11px 26px;

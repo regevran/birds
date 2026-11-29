@@ -2,8 +2,10 @@
 
 Status (2026-11-29): implemented — shell, L card, search results and panel,
 fixed-centre look-ahead timeline, history/redo, thin E/R/C/F forms, session
-creation from the search, session drawer (switch/rename/delete). Pending —
-E/R/C/F face design, card runs, settings, help, reader. Desktop only.
+creation from the search, session drawer (switch/rename/delete). E/R/C/F face
+design is complete in `learn/design/`; the faces are being implemented in the
+client (L done). Pending — E/R/C/F implementation, card runs, settings, help,
+reader. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.
@@ -18,9 +20,12 @@ mocks in `learn/design/`. Type colours are provisional.
 ## Shell
 
 - Learning area and search region; one draggable split, direction and ratio
-  browser-local. The learning area is self-contained.
-- Session bar: the selected session and the drawer trigger. Progress is in the
-  context line at its right end.
+  browser-local. The learning area is self-contained. The search region is
+  340px on tall windows and shrinks to a 200px floor on shorter ones, so the
+  fixed card frame keeps its foot margin.
+- Session bar: the session switcher at the start and the context source plus
+  progress at the end. There is no separate context row; the card starts at
+  the top of the learning area directly under the bar.
 - Drawer: overlay with scrim; resizable 360–880 px; sort by name or last
   visited; one row open, the current row on opening. The open row shows
   `created from` (the Worker's `created_from`), created, last visited and
@@ -32,8 +37,36 @@ mocks in `learn/design/`. Type colours are provisional.
 ## Card face
 
 - One face: bilingual title, family row, body, feedback, answer surface.
-- Names: Hebrew and English equal; Latin largest; speaker to its right.
-- Illustration on the right (~285 px) on every card, F included. One linked
+- Every face is bilingual, Hebrew-major and English-minor.
+- L and E share one identity block: Latin 40 px, Hebrew and English 23 px, at
+  the same position and size. The speaker is absolute at the inline end, so
+  the Latin never shifts.
+- R, C and F share one prompt block: Hebrew 46 px, English 16 px.
+- The card frame is fixed by the shell; no non-card element moves. Between
+  states only the card content changes. The card foot is pinned to the bottom,
+  so Next stays in place as the content changes; the family row sits directly
+  under the card title.
+- The L card foot has Previous at the inline start and Next at the inline end.
+  Previous steps the focus back through completed cards, like the timeline's
+  back arrow, and is disabled at the oldest card. Next is the same forward
+  action as the timeline's next arrow: while reviewing history it moves the
+  focus forward; on the live L card it advances the session. The timeline
+  arrow is disabled at the live card, where only the card Next advances.
+- C and F reserve three answer rows with the input in the middle row. A first
+  wrong moves up, the second turns the input row into a wrong line and puts
+  the correct answer below; a near miss stays in the input row with the
+  correct answer below. C and F reserve a status line; R reserves its hint
+  line.
+- C's scaffold is the input: the caret visits hinted letters, any key is
+  accepted and the caret advances, Backspace steps back without deleting
+  hints, and the arrows move the caret. All letters use the ink colour; a
+  near miss marks only the wrong and correct letters, with an ochre or green
+  patch and glow.
+- F is מבחן / Test.
+- Illustration on the right on every card, F included, in one fixed 285×300
+  plate. Source stickers have different aspect ratios (the build keeps the
+  longest side at 512), so the plate uses `object-fit: contain`: tall or wide
+  birds are centred and shrink, never changing the card layout. One linked
   CC BY line in the page footer.
 - Full card names in the UI; L/E/R/C/F is internal and CLI shorthand.
 - L is the decomposition: one column per Latin word (fragment, English

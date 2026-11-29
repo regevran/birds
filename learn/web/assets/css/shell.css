@@ -13,7 +13,7 @@ body {
 .he { font-family: "Droid Sans Hebrew", "Noto Sans Hebrew", sans-serif; }
 .ltr { direction: ltr; unicode-bidi: isolate; }
 
-.app { height: 100vh; display: grid; grid-template-rows: 46px minmax(0, 1fr) 340px auto; }
+.app { height: 100vh; display: grid; grid-template-rows: 46px minmax(0, 1fr) clamp(200px, calc(100vh - 646px), 340px) auto; }
 
 /* Illustration credit (CC BY 4.0); one persistent line, not per plate. */
 .site-footer {
@@ -47,7 +47,7 @@ body {
 .icon { width: 15px; height: 15px; display: block; }
 
 /* Learning area */
-.learning { display: flex; flex-direction: column; min-height: 0; padding: 12px 40px 10px; gap: 10px; }
+.learning { display: flex; flex-direction: column; min-height: 0; padding: 8px 40px 10px; gap: 10px; }
 .context {
   display: flex; align-items: center; justify-content: space-between;
   height: 24px; font-family: var(--font-chrome); font-size: 10px;

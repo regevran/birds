@@ -38,7 +38,7 @@ A session is complete when every bird has finished its chain.
 | (E) | Elements | Match each part to its meaning. |
 | (R) | Recognize | Choose the Latin name. |
 | (C) | Construct | Type the Latin name with hints. |
-| (F) | Produce | Type the Latin name. |
+| (F) | Test | Type the Latin name. |
 
 - E always moves on. Its score is feedback.
 - R/C/F: one retry, then the answer is shown.
@@ -69,7 +69,9 @@ Panel buttons: a card run from one part.
 ## Practising
 
 The large card is the current one.
-The strip shows completed and planned cards.
+Next moves the session forward; while reviewing completed cards it moves the
+review forward. Previous steps back through completed cards.
+The strip shows completed and planned cards and can also move between them.
 
 ## Progress
 
