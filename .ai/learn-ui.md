@@ -148,8 +148,10 @@ mocks in `learn/design/`. Type colours are provisional.
 - Results table: Latin, Order, Family, English, Hebrew; held left; column
   order movable and browser-local.
 - The selected row fills a 380–460 px panel: names, part chips, the 3×2 create
-  grid pinned at the bottom, full-height illustration at the right. No panel
-  scroll; parts wrap.
+  grid pinned at the bottom, full-height illustration at the right. Parts wrap;
+  when the panel is short the parts chip row scrolls internally so the create
+  block stays visible. At the 160px floor the selected panel itself scrolls
+  instead of clipping.
 - Query actions bind to the executed query; token actions bind to the selected
   token. Only `Session` is wired. Session filters are identity-only; a
   meaning-only search cannot create a session.

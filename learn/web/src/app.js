@@ -1238,6 +1238,10 @@ function renderPanel() {
       renderPanel();
     });
   }
+  panel.querySelector(".token.selected")?.scrollIntoView({
+    block: "nearest",
+    inline: "nearest",
+  });
   panel.querySelector(".create-btn--session").addEventListener("click", () => {
     if (selected) {
       createSessionFromSearch(selected.text);

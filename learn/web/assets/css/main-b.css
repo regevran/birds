@@ -139,7 +139,10 @@
   padding: 10px; background: rgba(239, 223, 192, .5);
   border: 1px solid var(--hairline); border-radius: 8px;
 }
-.panel-info { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.panel-info {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  overflow: hidden; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
 .panel-kicker { font-family: var(--font-chrome); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
 .panel-sticker { grid-column: 2; grid-row: 1; margin: 0; min-width: 0; min-height: 0; display: flex; }
 .panel-sticker .plate {
@@ -150,12 +153,17 @@
 .panel-latin { margin-top: 2px; font-family: var(--font-name); font-size: 18px; line-height: 1.15; direction: ltr; overflow-wrap: break-word; }
 .panel-common { margin-top: 3px; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
 .panel-common .he { font-family: "Droid Sans Hebrew", "Noto Sans Hebrew", sans-serif; }
-.panel-create { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--hairline); }
+.panel-create { flex: none; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--hairline); }
 .panel-create .panel-label { display: block; white-space: normal; }
 .panel-label--parts { display: block; margin-top: 7px; }
 .panel-label { font-family: var(--font-chrome); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
 .sel-name { color: var(--text); font-weight: 600; }
-.token-row { display: flex; flex-wrap: wrap; gap: 2px 3px; margin-top: 3px; align-content: flex-start; }
+.token-row {
+  display: flex; flex-wrap: wrap; gap: 2px 3px; margin-top: 3px;
+  align-content: flex-start; flex: 0 1 auto; min-height: 0;
+  overflow-y: auto; padding-right: 2px;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
 .token {
   padding: 1px 4px; border: 1px solid var(--line); border-radius: 9px;
   background: var(--cream); color: var(--text); cursor: pointer;
@@ -167,6 +175,11 @@
 }
 .token--part.selected { background: var(--ink); color: var(--cream); border-color: var(--ink); font-style: normal; }
 .create-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+@media (max-height: 879px) {
+  .panel-info { overflow-y: auto; }
+  .token-row { flex: 0 0 auto; overflow: visible; }
+  .panel-create { margin-top: 6px; }
+}
 .create-btn {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 5px;
   background: var(--cream); border: 1px solid var(--line); border-radius: 4px;
