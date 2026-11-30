@@ -389,53 +389,6 @@ test("sessions are independent and answering does not require selection", async 
   assert.ok(!Object.hasOwn(profile.document, "active_session_id"));
 });
 
-test("card runs filter eligible birds in the Worker", async () => {
-  const env = makeEnv();
-  const token = await tokenFor();
-  const noHebrew = "butorides-striata";
-  const noParts = "accipiter-gentilis";
-
-  let response = await appRequest(env, token, "/app/cards/run", {
-    method: "POST",
-    body: { q: noHebrew, card_type: "R" },
-  });
-  assert.equal(response.status, 200);
-  assert.deepEqual(response.document.birds, []);
-  assert.equal(response.document.skipped, 1);
-  assert.equal(response.document.skip_reason, "no Hebrew");
-
-  response = await appRequest(env, token, "/app/cards/run", {
-    method: "POST",
-    body: { q: noParts, card_type: "E" },
-  });
-  assert.deepEqual(response.document.birds, []);
-  assert.equal(response.document.skipped, 1);
-  assert.equal(response.document.skip_reason, "no split elements");
-
-  response = await appRequest(env, token, "/app/cards/run", {
-    method: "POST",
-    body: { q: noParts, card_type: "R" },
-  });
-  assert.equal(response.document.birds.length, 1);
-  assert.equal(response.document.birds[0].species_id, noParts);
-  assert.equal(response.document.skipped, 0);
-  assert.equal(response.document.skip_reason, "");
-
-  response = await appRequest(env, token, "/app/cards/run", {
-    method: "POST",
-    body: { q: noHebrew, card_type: "L" },
-  });
-  assert.equal(response.document.birds.length, 1);
-  assert.equal(response.document.skipped, 0);
-
-  const invalid = await appRequest(env, token, "/app/cards/run", {
-    method: "POST",
-    body: { q: noHebrew, card_type: "Z" },
-  });
-  assert.equal(invalid.status, 400);
-  assert.equal(invalid.document.error, "unsupported_card");
-});
-
 test("a new profile starts with the protected all-birds default session", async () => {
   const env = makeEnv();
   const token = await tokenFor();

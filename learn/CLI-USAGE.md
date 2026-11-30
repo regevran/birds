@@ -14,12 +14,13 @@ the terse usage and command list. Per-command help is available with
 
 > **Session commands are temporarily out of date.** The Worker now exposes
 > session navigation as `check`/`advance` windows; the CLI still targets the
-> removed session routes. Search and stateless-card commands are unaffected.
-> The CLI will get a window-API pass separately.
+> removed session routes. Search is unaffected. The former per-card commands
+> and card runs have been removed; the CLI will get a window-API pass with
+> sessions separately.
 
 ## Login and the Worker
 
-Progress, search, card views and grading live in the Cloudflare Worker.
+Progress, search and sessions live in the Cloudflare Worker.
 `login` prompts for the username and password and stores the token in
 `~/.birds_trainer.json` with mode 0600; `logout` removes it. The server can also
 come from the `BIRDS_TRAINER_SERVER` environment variable. `whoami` shows the
@@ -32,8 +33,7 @@ python3 -m trainer whoami
 python3 -m trainer logout
 ```
 
-Search, card and session commands require a stored login and a reachable
-Worker. A login is tied to one server; logging in to another server replaces
+Search and session commands require a stored login and a reachable Worker. A login is tied to one server; logging in to another server replaces
 the stored one. Token expiry is stored in UTC and displayed in local time.
 
 ## Search
@@ -61,71 +61,12 @@ the dictionary entries that match, with their English and Hebrew glosses,
 theme, origin and bird count.
 
 Saved-session filters (`session new --search ...`) still match identity fields
-only, so a session is never filtered by a gloss. Card commands use the full
-search, so `card E summit` practises every bird whose name has a part meaning
-“summit”.
-
-A species for `card` may be a species id (`acrocephalus-agricola`), a Latin
-name, an English name or a unique fragment; the same search rules apply.
+only, so a session is never filtered by a gloss.
 
 In the interactive client, a search opens `search>` mode. Type text there to
 search again; `?` shows help; `exit`, `quit`, Ctrl-D or Esc (press Esc, then
 Enter) returns to the previous prompt. A bare `/` opens search mode without
 listing every bird.
-
-## Cards
-
-```text
-card L|L|l <species|search> [--seed N]
-card E|E|e <species|search> [--seed N]
-card R|R|r <species|search> [--seed N]
-card C|C|c <species|search>
-card F|F|f <species|search>
-```
-
-The card header includes the family name, for example:
-
-```text
-[E 1/15] Gulosus aristotelis (Phalacrocoracidae)
-```
-
-L is the learning card with the full name, classification, parts, bridge and
-whole-word notes. It is also the reference view when you want the answer.
-
-E shows one row per element with Hebrew gloss options. Options stay within the
-row's theme, which is a hint. Enter one option number per row; feedback shows
-the chosen and correct glosses and the `correct/total` score.
-
-R shows the Hebrew name and numbered Latin options. A wrong choice gets one
-retry without revealing the answer; a second wrong reveals the correct Latin.
-All species sharing the prompt's Hebrew name are accepted.
-
-C shows the Hebrew name and a scaffold: each Latin word or part with its first
-letter, length and, for split parts, its Hebrew gloss. Type the full Latin
-name; case and spacing are ignored. A near miss shows the exact spelling and
-moves on. A wrong answer gets one retry; the second wrong reveals the answer.
-
-F is C without the scaffold: only the Hebrew name, then a typed Latin name.
-Grading and feedback are the same as C.
-
-Each E or R card gets a fresh random option order. `--seed N` reproduces one
-exact card. There is no `--answer` or `--reveal` flag: the normal practice flow
-reveals the answer, and `card L` is the reference view.
-
-E, R, C and F practise whether you run them from a shell
-(`python3 -m trainer card C acro`) or inside the client; L only prints. Running
-from a shell starts the same answering flow and prompt as the client.
-
-## Card runs
-
-A card command also accepts a search query. One match shows one card; several
-matches run through all matching birds in search order. Press Enter between
-cards; `exit`, `quit`, Ctrl-D or Esc stops the run. The Worker filters the run:
-R, C and F need Hebrew, E needs split elements. It returns the skipped count
-and reason, and an interactive run ends with a summary.
-
-A card run is an ephemeral study tool, not saved progress. Use a session for
-saved progress. Plain card commands print every matching card.
 
 ## Saved sessions
 
@@ -250,8 +191,8 @@ pool when an active bird's chain finishes.
 ## Keys and display
 
 `exit`, `quit`, Ctrl-D and Esc (press Esc, then Enter) go one prompt up:
-`search>` back to its caller, an E/R/C/F answer prompt back to `card>`
-(abandoning the card), and `card>` out of the CLI. Ctrl-C leaves the CLI.
+`search>` back to its caller, and out of the interactive prompt. Ctrl-C
+leaves the CLI.
 
 Up and down arrows recall command history, kept in
 `~/.birds_trainer_history`. Hebrew is reversed for terminals that cannot display

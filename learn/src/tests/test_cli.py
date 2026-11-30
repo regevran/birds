@@ -19,7 +19,6 @@ from trainer.cli import (
     _interactive,
     _local_time,
     _read_line,
-    _practises,
     main,
 )
 from trainer.foundation.cloud import (
@@ -34,38 +33,7 @@ FIXTURES = Path(__file__).with_name("fixtures") / "worker_cards.json"
 
 
 def _templates() -> dict[str, dict]:
-    cards = json.loads(FIXTURES.read_text(encoding="utf-8"))
-    cards["E"] = {
-        "card_type": "E",
-        "species_id": SPECIES,
-        "family": "Acrocephalidae",
-        "latin": "Acrocephalus agricola",
-        "rows": [
-            {
-                "element_id": "acro",
-                "latin_forms": ["Acro"],
-                "theme": "Shape",
-                "options": ["פסגה", "ראש"],
-            }
-        ],
-    }
-    cards["R"] = {
-        "card_type": "R",
-        "species_id": SPECIES,
-        "family": "Acrocephalidae",
-        "hebrew": "קנית אורז",
-        "options": [
-            {
-                "latin": "Acrocephalus agricola",
-                "species_id": SPECIES,
-            },
-            {
-                "latin": "Acrocephalus arundinaceus",
-                "species_id": "acrocephalus-arundinaceus",
-            },
-        ],
-    }
-    return cards
+    return json.loads(FIXTURES.read_text(encoding="utf-8"))
 
 
 TEMPLATES = _templates()
@@ -94,125 +62,6 @@ def _bird(
     }
 
 
-def _elements_feedback() -> dict:
-    return {
-        "feedback": {
-            "kind": "elements",
-            "results": [
-                {
-                    "element_id": "acro",
-                    "chosen": "פסגה",
-                    "expected": "פסגה",
-                    "correct": True,
-                }
-            ],
-            "correct": 1,
-            "total": 1,
-        }
-    }
-
-
-def _recognize_retry() -> dict:
-    return {
-        "feedback": {
-            "kind": "retry",
-            "chosen": "Acrocephalus arundinaceus",
-            "message": "wrong; try again",
-        }
-    }
-
-
-def _recognize_result(correct: bool) -> dict:
-    return {
-        "feedback": {
-            "kind": "recognize",
-            "result": {
-                "chosen": {
-                    "latin": "Acrocephalus agricola",
-                    "species_id": SPECIES,
-                },
-                "accepted": ["Acrocephalus agricola"],
-                "correct": correct,
-            },
-        }
-    }
-
-
-def _latin_retry() -> dict:
-    return {
-        "feedback": {
-            "kind": "retry",
-            "response": "corvus corax",
-            "message": "wrong; try again",
-        }
-    }
-
-
-def _latin_result(outcome: str) -> dict:
-    if outcome == "correct":
-        words = [
-            {
-                "expected": "acrocephalus",
-                "response": "acrocephalus",
-                "status": "correct",
-                "distance": 0,
-            },
-            {
-                "expected": "agricola",
-                "response": "agricola",
-                "status": "correct",
-                "distance": 0,
-            },
-        ]
-        response = "acrocephalus agricola"
-    elif outcome == "near_miss":
-        words = [
-            {
-                "expected": "acrocephalus",
-                "response": "acrocephalus",
-                "status": "correct",
-                "distance": 0,
-            },
-            {
-                "expected": "agricola",
-                "response": "agricolo",
-                "status": "almost",
-                "distance": 1,
-            },
-        ]
-        response = "acrocephalus agricolo"
-    else:
-        words = [
-            {
-                "expected": "acrocephalus",
-                "response": "corvus",
-                "status": "wrong",
-                "distance": 8,
-            },
-            {
-                "expected": "agricola",
-                "response": "corax",
-                "status": "wrong",
-                "distance": 6,
-            },
-        ]
-        response = "corvus corax"
-    return {
-        "feedback": {
-            "kind": "latin",
-            "result": {
-                "response": response,
-                "expected": "Acrocephalus agricola",
-                "outcome": outcome,
-                "genus_ok": outcome == "correct",
-                "epithet_ok": outcome == "correct",
-                "distance": 0 if outcome == "correct" else 1,
-                "words": words,
-            },
-        }
-    }
-
-
 def _fake_ambiguous(
     subject: str, handle: str, sessions: list[dict]
 ) -> str:
@@ -236,15 +85,6 @@ class FakeCloudApp:
         self.search_results: list[dict] = []
         self.search_elements: list[dict] = []
         self.search_error: Exception | None = None
-        self.card_runs: list[tuple[str, str]] = []
-        self.card_run_birds: list[dict] | None = None
-        self.card_run_skipped = 0
-        self.card_run_reason = ""
-        self.card_run_error: Exception | None = None
-        self.card_templates: dict[str, dict] = {}
-        self.cards: list[tuple[str, str, int]] = []
-        self.grades: list[tuple] = []
-        self.grade_results: list[dict] = []
         self.pending_errors: list[Exception] = []
 
         self.created: dict | None = None
@@ -281,50 +121,6 @@ class FakeCloudApp:
             "elements": self.search_elements,
             "count": len(self.search_results),
         }
-
-    def card_view(self, species_id: str, card_type: str, seed: int = 0):
-        self.cards.append((species_id, card_type, seed))
-        template = self.card_templates.get(card_type.upper())
-        if template is None:
-            raise CloudError(404, "bird_not_found", "bird not found")
-        card = deepcopy(template)
-        card["species_id"] = species_id
-        return {"card": card}
-
-    def card_run(self, query: str, card_type: str):
-        self.card_runs.append((query, card_type))
-        if self.card_run_error is not None:
-            raise self.card_run_error
-        birds = (
-            self.search_results
-            if self.card_run_birds is None
-            else self.card_run_birds
-        )
-        return {
-            "birds": birds,
-            "skipped": self.card_run_skipped,
-            "skip_reason": self.card_run_reason,
-        }
-
-    def grade_card(
-        self,
-        species_id: str,
-        card_type: str,
-        seed: int = 0,
-        attempt: int = 1,
-        *,
-        choices=None,
-        choice=None,
-        response=None,
-    ):
-        self.grades.append(
-            (species_id, card_type, seed, attempt, choices, choice, response)
-        )
-        if self.pending_errors:
-            raise self.pending_errors.pop(0)
-        if not self.grade_results:
-            raise AssertionError("unexpected grade_card call")
-        return self.grade_results.pop(0)
 
     def create_session(self, **kwargs):
         self.created = kwargs
@@ -496,7 +292,6 @@ def _run(
 
 def _app() -> FakeCloudApp:
     app = FakeCloudApp("", "")
-    app.card_templates = deepcopy(TEMPLATES)
     app.search_results = [_bird()]
     return app
 
@@ -552,22 +347,6 @@ class HelpTests(unittest.TestCase):
             self.assertEqual(main(args), 0)
         return output.getvalue()
 
-    def test_card_type_help_splits_seed_usage(self) -> None:
-        for card_type in ("E", "R"):
-            text = self._help_text(["card", card_type, "--help"])
-            self.assertIn(f"Usage: card {card_type}", text)
-            self.assertIn("--seed N", text)
-        for card_type in ("C", "F"):
-            text = self._help_text(["card", card_type, "--help"])
-            self.assertIn(f"Usage: card {card_type}", text)
-            self.assertNotIn("--seed", text)
-
-    def test_card_alias_help(self) -> None:
-        output = io.StringIO()
-        with redirect_stdout(output):
-            self.assertEqual(main(["F", "--help"]), 0)
-        self.assertIn("Usage: card F", output.getvalue())
-
     def test_session_action_help(self) -> None:
         text = self._help_text(["session", "new", "--help"])
         self.assertIn("Usage: session new [X | --name X]", text)
@@ -590,7 +369,6 @@ class HelpTests(unittest.TestCase):
         self.assertIn("default", text)
 
     def test_help_command_with_target(self) -> None:
-        self.assertIn("Usage: card E", self._help_text(["help", "card", "E"]))
         self.assertIn(
             "Usage: session new",
             self._help_text(["help", "session", "new"]),
@@ -604,52 +382,6 @@ class HelpTests(unittest.TestCase):
 
     def test_search_help(self) -> None:
         self.assertIn("Usage: /<text>", self._help_text(["search", "--help"]))
-
-
-class StandaloneCardTests(unittest.TestCase):
-    def _run_main(self, args: list[str], responses: list[str] | None = None):
-        app = _app()
-        app.grade_results = [_latin_result("correct")]
-        output = io.StringIO()
-        credentials_patch, app_patch, load_patch, save_patch = _patches(app)
-        with credentials_patch, app_patch, load_patch, save_patch, redirect_stdout(output):
-            if responses is None:
-                self.assertEqual(main(args), 0)
-            else:
-                with patch("builtins.input", side_effect=responses):
-                    self.assertEqual(main(args), 0)
-        return app, output.getvalue()
-
-    def test_typed_card_prompts_from_a_shell(self) -> None:
-        app = _app()
-        app.grade_results = [_latin_result("correct")]
-        output = io.StringIO()
-        credentials_patch, app_patch, load_patch, save_patch = _patches(app)
-        with credentials_patch, app_patch, load_patch, save_patch, redirect_stdout(output):
-            with patch(
-                "builtins.input", side_effect=["Acrocephalus agricola"]
-            ) as ask:
-                self.assertEqual(main(["card", "C", "acro"]), 0)
-        self.assertIn("Latin:", ask.call_args_list[0].args[0])
-        self.assertEqual(len(app.grades), 1)
-        self.assertEqual(app.grades[0][1], "C")
-
-    def test_card_alias_practises(self) -> None:
-        app, _ = self._run_main(["C", "acro"], ["Acrocephalus agricola"])
-        self.assertEqual(len(app.grades), 1)
-
-    def test_learn_card_only_prints(self) -> None:
-        app, text = self._run_main(["card", "L", "acro"])
-        self.assertEqual(app.grades, [])
-        self.assertIn("Acrocephalus agricola", text)
-
-    def test_practises_predicate(self) -> None:
-        self.assertTrue(_practises(["card", "E", "x"]))
-        self.assertTrue(_practises(["R", "x"]))
-        self.assertTrue(_practises(["c", "x"]))
-        self.assertFalse(_practises(["card", "L", "x"]))
-        self.assertFalse(_practises(["card"]))
-        self.assertFalse(_practises(["search", "x"]))
 
 
 class LocalTimeTests(unittest.TestCase):
@@ -812,41 +544,6 @@ class SearchAndCardTests(unittest.TestCase):
             _dispatch(["search", "paddyfield"], False)
         self.assertIn("not logged in", output.getvalue())
 
-    def test_card_accepts_multiword_name_and_renders_worker_view(self) -> None:
-        app = _app()
-        text = _run(
-            app, ["card", "L", "paddyfield", "warbler"]
-        )
-        self.assertIn("[L] Acrocephalus agricola", text)
-        self.assertEqual(app.card_runs, [("paddyfield warbler", "L")])
-        self.assertEqual(app.cards, [(SPECIES, "L", 0)])
-
-    def test_unknown_card_options_are_rejected(self) -> None:
-        app = _app()
-        text = _run(app, ["card", "F", "paddyfield", "--reveal"])
-        self.assertIn("unknown option", text)
-        self.assertEqual(app.cards, [])
-
-    def test_multi_match_run_skips_ineligible_birds(self) -> None:
-        app = _app()
-        app.search_results = [
-            _bird(),
-            _bird(
-                "other-bird",
-                "Other bird",
-                "Other",
-                "",
-                has_hebrew=False,
-            ),
-        ]
-        app.card_run_birds = [_bird()]
-        app.card_run_skipped = 1
-        app.card_run_reason = "no Hebrew"
-        text = _run(app, ["card", "F", "warbler"])
-        self.assertIn("1 bird matching 'warbler' (1 skipped: no Hebrew)", text)
-        self.assertEqual(app.card_runs, [("warbler", "F")])
-        self.assertEqual(len(app.cards), 1)
-
     def test_search_mode_searches_through_the_worker(self) -> None:
         app = _app()
         text = _run(
@@ -858,144 +555,6 @@ class SearchAndCardTests(unittest.TestCase):
         self.assertIn("Search mode:", text)
         self.assertIn("1 bird matching 'paddyfield'", text)
         self.assertEqual(app.searches, ["paddyfield"])
-
-    def test_interactive_uses_random_seed(self) -> None:
-        app = _app()
-        app.grade_results = [_elements_feedback()]
-        with patch("trainer.cli.secrets.randbelow", return_value=7) as rnd:
-            _run(
-                app,
-                ["card", "E", "paddyfield"],
-                responses=["1"],
-                interactive=True,
-            )
-        rnd.assert_called_once()
-        self.assertEqual(app.cards, [(SPECIES, "E", 7)])
-
-    def test_explicit_seed_beats_random(self) -> None:
-        app = _app()
-        app.grade_results = [_elements_feedback()]
-        with patch("trainer.cli.secrets.randbelow") as rnd:
-            _run(
-                app,
-                ["card", "E", "paddyfield", "--seed", "3"],
-                responses=["1"],
-                interactive=True,
-            )
-        rnd.assert_not_called()
-        self.assertEqual(app.cards, [(SPECIES, "E", 3)])
-
-
-class InteractiveElementTests(unittest.TestCase):
-    def test_elements_are_graded_by_the_worker(self) -> None:
-        app = _app()
-        app.grade_results = [_elements_feedback()]
-        text = _run(
-            app,
-            ["card", "E", "paddyfield", "--seed", "0"],
-            responses=["1"],
-            interactive=True,
-        )
-        self.assertIn("(Acrocephalidae)", text)
-        self.assertIn("1/1 correct.", text)
-        self.assertEqual(
-            app.grades,
-            [(SPECIES, "E", 0, 1, {"acro": "פסגה"}, None, None)],
-        )
-
-
-class InteractiveRecognizeTests(unittest.TestCase):
-    def test_wrong_once_then_correct(self) -> None:
-        app = _app()
-        app.grade_results = [_recognize_retry(), _recognize_result(True)]
-        text = _run(
-            app,
-            ["card", "R", "paddyfield", "--seed", "0"],
-            responses=["2", "1"],
-            interactive=True,
-        )
-        self.assertIn("wrong: chose 'Acrocephalus arundinaceus'", text)
-        self.assertIn("correct: 'Acrocephalus agricola'", text)
-        self.assertEqual(
-            [grade[3] for grade in app.grades],
-            [1, 2],
-        )
-
-    def test_wrong_twice_returns_the_full_result(self) -> None:
-        app = _app()
-        app.grade_results = [_recognize_retry(), _recognize_result(False)]
-        text = _run(
-            app,
-            ["card", "R", "paddyfield", "--seed", "0"],
-            responses=["2", "2"],
-            interactive=True,
-        )
-        self.assertIn("wrong: chose", text)
-        self.assertEqual(len(app.grades), 2)
-
-
-class InteractiveTypedTests(unittest.TestCase):
-    def test_near_miss_on_the_second_attempt(self) -> None:
-        app = _app()
-        app.grade_results = [_latin_retry(), _latin_result("near_miss")]
-        text = _run(
-            app,
-            ["card", "F", "paddyfield", "--seed", "0"],
-            responses=["Corvus corax", "Acrocephalus agricolo"],
-            interactive=True,
-        )
-        self.assertIn("wrong: chose 'corvus corax'", text)
-        self.assertIn("almost:", text)
-        self.assertEqual([grade[3] for grade in app.grades], [1, 2])
-
-    def test_second_wrong_reveals_the_answer(self) -> None:
-        app = _app()
-        app.grade_results = [_latin_retry(), _latin_result("wrong")]
-        text = _run(
-            app,
-            ["card", "C", "paddyfield", "--seed", "0"],
-            responses=["Corvus corax", "Corvus corax"],
-            interactive=True,
-        )
-        self.assertIn("wrong: chose 'corvus corax'", text)
-        self.assertIn("correct 'Acrocephalus agricola'", text)
-        self.assertEqual(len(app.grades), 2)
-
-    def test_correct_first_try(self) -> None:
-        app = _app()
-        app.grade_results = [_latin_result("correct")]
-        text = _run(
-            app,
-            ["card", "F", "paddyfield", "--seed", "0"],
-            responses=["Acrocephalus agricola"],
-            interactive=True,
-        )
-        self.assertIn("correct: 'Acrocephalus agricola'", text)
-
-    def test_multi_match_run_covers_both_birds(self) -> None:
-        app = _app()
-        app.search_results = [
-            _bird(),
-            _bird("other-bird", "Other bird", "Other"),
-        ]
-        app.grade_results = [
-            _latin_result("correct"),
-            _latin_result("correct"),
-        ]
-        text = _run(
-            app,
-            ["card", "F", "warbler", "--seed", "0"],
-            responses=[
-                "Acrocephalus agricola",
-                "",
-                "Acrocephalus agricola",
-            ],
-            interactive=True,
-        )
-        self.assertIn("2 birds matching 'warbler'", text)
-        self.assertIn("F run complete: 2 cards", text)
-        self.assertEqual(len(app.grades), 2)
-
 
 class CredentialCommandTests(unittest.TestCase):
     def _run(self, args: list[str]) -> str:

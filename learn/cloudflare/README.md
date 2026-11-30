@@ -12,7 +12,7 @@ in [`../WORKER-API.md`](../WORKER-API.md).
 learn/cloudflare/
   src/core.js        paths, tokens, PBKDF2, CORS (no R2, no routing)
   src/index.js       HTTP routing, /fs and /app dispatch
-  src/app.js         /app sessions plus stateless cards/search
+  src/app.js         /app search and session routes
   src/trainer/       dataset, search, grading, views, RNG and scheduler
   src/generated/     generated dataset module (not committed)
   tests/             Node's built-in test runner, in-memory R2 binding
@@ -91,7 +91,7 @@ live only in [`../WORKER-API.md`](../WORKER-API.md).
 - [File API](../WORKER-API.md#file-api)
 - [Profile](../WORKER-API.md#profile)
 - [Sessions](../WORKER-API.md#sessions)
-- [Stateless cards](../WORKER-API.md#stateless-cards)
+- [Search](../WORKER-API.md#search)
 - [Errors](../WORKER-API.md#errors)
 - [CORS](../WORKER-API.md#cors)
 

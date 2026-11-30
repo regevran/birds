@@ -25,7 +25,7 @@ import {
   redo,
   windowView,
 } from "./trainer/scheduler.js";
-import { ViewError, cardView } from "./trainer/views.js";
+import { ViewError } from "./trainer/views.js";
 
 function requireObjectBody(body) {
   if (body === null || typeof body !== "object" || Array.isArray(body)) {
@@ -258,27 +258,6 @@ async function routeApp(request, env, url, cors, identity) {
     return await searchRequest(request, cors);
   }
 
-  if (url.pathname === "/app/cards") {
-    if (method !== "POST") {
-      throw new HttpError(405, "method_not_allowed", "method not allowed");
-    }
-    return await cardViewRequest(request, cors);
-  }
-
-  if (url.pathname === "/app/cards/answer") {
-    if (method !== "POST") {
-      throw new HttpError(405, "method_not_allowed", "method not allowed");
-    }
-    return await cardAnswerRequest(request, cors);
-  }
-
-  if (url.pathname === "/app/cards/run") {
-    if (method !== "POST") {
-      throw new HttpError(405, "method_not_allowed", "method not allowed");
-    }
-    return await cardRunRequest(request, cors);
-  }
-
   if (url.pathname === "/app/profile") {
     if (method !== "GET") {
       throw new HttpError(405, "method_not_allowed", "method not allowed");
@@ -365,157 +344,6 @@ async function searchRequest(request, cors) {
     200,
     cors,
   );
-}
-
-async function cardViewRequest(request, cors) {
-  const body = requireObjectBody(await readJson(request));
-  const { speciesId, cardType, seed } = cardRequestFields(body);
-  const card = cardView(
-    catalog,
-    { species_id: speciesId, card_type: cardType },
-    seed,
-  );
-  return jsonResponse({ card }, 200, cors);
-}
-
-async function cardAnswerRequest(request, cors) {
-  const body = requireObjectBody(await readJson(request));
-  const { speciesId, cardType, seed } = cardRequestFields(body);
-  if (cardType === "L") {
-    throw new HttpError(
-      400,
-      "not_answerable",
-      "L cards are not answered",
-    );
-  }
-  const attempt = parseAttempt(body.attempt);
-  const view = cardView(
-    catalog,
-    { species_id: speciesId, card_type: cardType },
-    seed,
-  );
-  const { feedback } = gradeAnswer(
-    catalog,
-    speciesId,
-    cardType,
-    view,
-    body,
-    attempt,
-  );
-  return jsonResponse({ feedback }, 200, cors);
-}
-
-async function cardRunRequest(request, cors) {
-  const body = requireObjectBody(await readJson(request));
-  const query = body.q ?? "";
-  if (typeof query !== "string") {
-    throw new HttpError(400, "invalid_request", "q must be a string");
-  }
-  const rawType = body.card_type;
-  if (typeof rawType !== "string" || !rawType.trim()) {
-    throw new HttpError(400, "invalid_request", "card_type is required");
-  }
-  const cardType = rawType.trim().toUpperCase();
-  if (!CARD_TYPES.has(cardType)) {
-    throw new HttpError(
-      400,
-      "unsupported_card",
-      `card type ${cardType} is not implemented`,
-    );
-  }
-  const { birds } = searchBirds(catalog, query);
-  const eligible = [];
-  let skipped = 0;
-  for (const bird of birds) {
-    if (cardRequiresHebrew(cardType) && !bird.has_hebrew) {
-      skipped += 1;
-      continue;
-    }
-    if (cardType === "E" && !bird.has_parts) {
-      skipped += 1;
-      continue;
-    }
-    eligible.push(bird);
-  }
-  return jsonResponse(
-    {
-      birds: eligible,
-      skipped,
-      skip_reason: skipped > 0 ? cardSkipReason(cardType) : "",
-    },
-    200,
-    cors,
-  );
-}
-
-function cardRequiresHebrew(cardType) {
-  return cardType === "R" || cardType === "C" || cardType === "F";
-}
-
-function cardSkipReason(cardType) {
-  if (cardType === "E") {
-    return "no split elements";
-  }
-  if (cardRequiresHebrew(cardType)) {
-    return "no Hebrew";
-  }
-  return "";
-}
-
-const CARD_TYPES = new Set(["L", "E", "R", "C", "F"]);
-
-function cardRequestFields(body) {
-  const rawSpecies = body.species_id;
-  if (typeof rawSpecies !== "string" || !rawSpecies.trim()) {
-    throw new HttpError(400, "invalid_request", "species_id is required");
-  }
-  const speciesId = rawSpecies.trim();
-  if (!catalog.byId.has(speciesId)) {
-    throw new HttpError(404, "bird_not_found", "bird not found");
-  }
-
-  const rawType = body.card_type;
-  if (typeof rawType !== "string" || !rawType.trim()) {
-    throw new HttpError(400, "invalid_request", "card_type is required");
-  }
-  const cardType = rawType.trim().toUpperCase();
-  if (!CARD_TYPES.has(cardType)) {
-    throw new HttpError(
-      400,
-      "unsupported_card",
-      `card type ${cardType} is not implemented`,
-    );
-  }
-
-  return { speciesId, cardType, seed: parseSeed(body.seed) };
-}
-
-function parseSeed(value) {
-  if (value === undefined || value === null) {
-    return 0;
-  }
-  if (!Number.isInteger(value) || value < 0) {
-    throw new HttpError(
-      400,
-      "invalid_request",
-      "seed must be a non-negative integer",
-    );
-  }
-  return value;
-}
-
-function parseAttempt(value) {
-  if (value === undefined || value === null) {
-    return 1;
-  }
-  if (value !== 1 && value !== 2) {
-    throw new HttpError(
-      400,
-      "invalid_request",
-      "attempt must be 1 or 2",
-    );
-  }
-  return value;
 }
 
 function ambiguityError(subject, entries, advice) {

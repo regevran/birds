@@ -1,0 +1,81 @@
+/* R card: Hebrew prompt, English minor aid, Latin options. */
+
+.rcard .card-main-r {
+  display: grid; grid-template-columns: 285px minmax(0, 1fr);
+  gap: 36px; align-items: start; margin-top: 18px;
+}
+.rcard .sticker { margin: 0; padding: 0; background: none; border: 0; }
+.rcard .sticker .plate {
+  display: flex; align-items: center; justify-content: center;
+  height: 300px; padding: 8px; background: rgba(239, 223, 192, .5);
+  border: 1px solid var(--hairline); border-radius: 8px; overflow: hidden;
+}
+.rcard .sticker img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+.rcard .content { min-width: 0; text-align: center; padding-top: 2px; }
+.r-prompt { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.r-hebrew {
+  font-family: "Droid Sans Hebrew", "Noto Sans Hebrew", sans-serif;
+  font-size: 46px; line-height: 1.15; color: var(--text);
+}
+.r-english {
+  font-family: var(--font-body); font-size: 16px; line-height: 1.2;
+  color: var(--text-muted);
+}
+
+.rcard .ecard-instruction { margin-top: 7px; }
+
+.r-options {
+  direction: ltr; display: flex; flex-direction: column; gap: 5px;
+  max-width: 560px; margin: 9px auto 0; text-align: left;
+}
+.r-option {
+  position: relative; display: flex; align-items: center;
+  padding: 5px 32px 5px 12px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--card); color: var(--text);
+  cursor: pointer; font: inherit; text-align: left;
+}
+.r-latin {
+  font-family: var(--font-name); font-size: 21px; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.r-option.is-selected {
+  border-color: var(--type);
+  box-shadow: inset 0 0 0 1px var(--type);
+  background: rgba(62, 107, 137, .08);
+}
+.r-option.is-wrong {
+  border-color: var(--ochre);
+  box-shadow: inset 0 0 0 1px var(--ochre);
+  background: rgba(122, 78, 18, .08);
+}
+.r-option.is-correct {
+  border-color: var(--nature-dark);
+  box-shadow: inset 0 0 0 1px var(--nature-dark);
+  background: rgba(95, 98, 50, .12);
+}
+.r-option.is-wrong::after,
+.r-option.is-correct::after {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  font-family: var(--font-chrome); font-size: 13px;
+}
+.r-option.is-wrong::after { content: "×"; color: var(--ochre); }
+.r-option.is-correct::after { content: "✓"; color: var(--nature-dark); }
+.r-option:disabled {
+  cursor: default; opacity: 1; color: var(--text);
+}
+
+.r-attempt {
+  margin-inline-start: 5px; font-size: 10px; letter-spacing: .05em;
+  opacity: .7;
+}
+
+.r-hint {
+  display: flex; align-items: baseline; justify-content: center;
+  gap: 8px; flex-wrap: wrap; margin-top: 8px; min-height: 20px;
+  font-size: 13px; line-height: 1.4; color: var(--ochre);
+}
+.r-hint .sep { opacity: .5; }
+.r-hint.is-answer { color: var(--nature-dark); }
+
+.rcard .card-foot { justify-content: space-between; }

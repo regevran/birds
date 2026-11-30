@@ -305,29 +305,18 @@ class CloudAppTests(unittest.TestCase):
             ["POST", "DELETE"],
         )
 
-    def test_session_resolve_and_card_run_payloads(self) -> None:
+    def test_session_resolve_payload(self) -> None:
         self.install({"session": {"session_id": "s1"}})
         app = CloudApp("https://worker.example", "token")
         app.resolve_session("Evening", by_name=True)
-        self.install({"birds": [], "skipped": 0, "skip_reason": ""})
-        app.card_run("paddyfield", "R")
 
         self.assertEqual(
-            [request.full_url for request in self.requests],
-            [
-                "https://worker.example/app/sessions/resolve",
-                "https://worker.example/app/cards/run",
-            ],
+            self.requests[0].full_url,
+            "https://worker.example/app/sessions/resolve",
         )
         self.assertEqual(
-            [
-                json.loads(request.data.decode("utf-8"))
-                for request in self.requests
-            ],
-            [
-                {"handle": "Evening", "by_name": True},
-                {"q": "paddyfield", "card_type": "R"},
-            ],
+            json.loads(self.requests[0].data.decode("utf-8")),
+            {"handle": "Evening", "by_name": True},
         )
 
     def test_session_rename_sets_and_clears_the_name(self) -> None:
@@ -360,49 +349,18 @@ class CloudAppTests(unittest.TestCase):
             "https://worker.example/app/sessions/a%2Fb",
         )
 
-    def test_stateless_card_calls(self) -> None:
+    def test_search_birds_payload(self) -> None:
         self.install({"birds": [], "count": 0})
         app = CloudApp("https://worker.example", "token")
         app.search_birds("paddyfield")
-        app.card_view("acrocephalus-agricola", "F", 7)
-        self.install({"feedback": {"kind": "retry"}})
-        app.grade_card(
-            "acrocephalus-agricola",
-            "F",
-            7,
-            1,
-            response="Corvus corax",
-        )
 
         self.assertEqual(
-            [request.full_url for request in self.requests],
-            [
-                "https://worker.example/app/birds",
-                "https://worker.example/app/cards",
-                "https://worker.example/app/cards/answer",
-            ],
+            self.requests[0].full_url,
+            "https://worker.example/app/birds",
         )
         self.assertEqual(
             json.loads(self.requests[0].data.decode("utf-8")),
             {"q": "paddyfield"},
-        )
-        self.assertEqual(
-            json.loads(self.requests[1].data.decode("utf-8")),
-            {
-                "species_id": "acrocephalus-agricola",
-                "card_type": "F",
-                "seed": 7,
-            },
-        )
-        self.assertEqual(
-            json.loads(self.requests[2].data.decode("utf-8")),
-            {
-                "species_id": "acrocephalus-agricola",
-                "card_type": "F",
-                "seed": 7,
-                "attempt": 1,
-                "response": "Corvus corax",
-            },
         )
 
 

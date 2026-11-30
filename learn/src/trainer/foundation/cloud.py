@@ -1,7 +1,7 @@
 """HTTP client for the Cloudflare Worker.
 
 ``CloudFiles`` is the raw scoped file API. ``CloudApp`` calls the trainer API
-for search, card views, grading and sessions. This module has no trainer rules.
+for search and sessions. This module has no trainer rules.
 """
 
 from __future__ import annotations
@@ -350,49 +350,6 @@ class CloudApp:
         """Search the Worker's bundled catalog."""
         return self._json("POST", "/app/birds", {"q": str(query)})
 
-    def card_view(
-        self,
-        species_id: str,
-        card_type: str,
-        seed: int = 0,
-    ) -> dict[str, Any]:
-        """Build one stateless card view."""
-        return self._json(
-            "POST",
-            "/app/cards",
-            {
-                "species_id": species_id,
-                "card_type": card_type,
-                "seed": seed,
-            },
-        )
-
-    def grade_card(
-        self,
-        species_id: str,
-        card_type: str,
-        seed: int = 0,
-        attempt: int = 1,
-        *,
-        choices: dict[str, str] | None = None,
-        choice: str | None = None,
-        response: str | None = None,
-    ) -> dict[str, Any]:
-        """Grade one stateless card attempt; return ``{feedback}``."""
-        body: dict[str, Any] = {
-            "species_id": species_id,
-            "card_type": card_type,
-            "seed": seed,
-            "attempt": attempt,
-        }
-        if choices is not None:
-            body["choices"] = choices
-        if choice is not None:
-            body["choice"] = choice
-        if response is not None:
-            body["response"] = response
-        return self._json("POST", "/app/cards/answer", body)
-
     def list_sessions(self) -> dict[str, Any]:
         """Return ``{sessions}``."""
         return self._json("GET", "/app/sessions")
@@ -405,16 +362,6 @@ class CloudApp:
             "POST",
             "/app/sessions/resolve",
             {"handle": handle, "by_name": by_name},
-        )
-
-    def card_run(
-        self, query: str, card_type: str
-    ) -> dict[str, Any]:
-        """Return Worker-filtered eligible birds for a card run."""
-        return self._json(
-            "POST",
-            "/app/cards/run",
-            {"q": str(query), "card_type": str(card_type)},
         )
 
     def create_session(

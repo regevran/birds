@@ -1,12 +1,14 @@
 # Progress Worker
 
-Status: implemented locally; 112 Node tests. The deployed Worker is old: it
+Status: implemented locally; 105 Node tests. The deployed Worker is old: it
 predates the v2 `users.json` and the tests-scope removal. Do not upload the new
 `users.json` until a v2 Worker is deployed. The Worker provides `/fs` (scoped
 files) and `/app` (trainer). The browser uses the window API; the Python CLI
 still targets the removed session routes and is intentionally broken until a
-later pass. Endpoints:
-`learn/WORKER-API.md`; trainer behaviour: `learn-reference.md`.
+later pass. The stateless card API (`/app/cards`, `/app/cards/answer`,
+`/app/cards/run`) and the CLI card commands/card runs were removed; `/app/birds`
+search remains for session creation. Endpoints: `learn/WORKER-API.md`; trainer
+behaviour: `learn-reference.md`.
 
 ## Shape
 
@@ -17,8 +19,8 @@ GitHub Pages (planned)              Cloudflare
         └──── HTTPS + bearer token ─────┘
 ```
 
-The Worker owns card views, grading, scheduling, handle resolution and card-run
-eligibility. Clients render JSON and never duplicate logic.
+The Worker owns search, card views, grading, scheduling and handle resolution.
+Clients render JSON and never duplicate logic.
 
 ## Bucket
 
@@ -76,12 +78,13 @@ write is `412`; the client reloads.
 
 - Python: `foundation/cloud.py` (`login`, `CloudFiles`, `CloudApp`);
   credentials `~/.birds_trainer.json`; selected session
-  `~/.birds_trainer_state.json`. It still targets the removed session routes.
+  `~/.birds_trainer_state.json`. It still targets the removed session routes;
+  per-card commands and card runs are gone.
 - Browser: `learn/web`, same `/app`; L, search, session creation and drawer,
   Worker-owned window timeline, redo, the designed L/E/R faces and thin C/F
   forms.
-- Node tests: `learn-worker-test` (112) with an in-memory R2 binding. Python:
-  117 tests; live Worker tests use local `wrangler dev` and skip without
+- Node tests: `learn-worker-test` (105) with an in-memory R2 binding. Python:
+  99 tests; live Worker tests use local `wrangler dev` and skip without
   `BIRDS_TEST_*`.
 
 ## Deployment

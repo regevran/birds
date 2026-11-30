@@ -45,26 +45,14 @@ A session is complete when every bird has finished its chain.
 - A near miss shows the spelling and moves on.
 - F completes the bird.
 
-## Card runs
-
-A card run is a one-off practice from a search. Nothing is saved.
-
-Example:
-
-1. Search `Acrocephalus`.
-2. Choose `Recognize`.
-3. Every match gets one R card, in search order.
-
-Birds that cannot make the card are skipped.
-
 ## Search
 
 Search by Latin, English or Hebrew name, family, order, or a part's meaning.
 Select a result to see the bird, its parts and its picture.
 
-Card buttons: a card run over all results.
-Panel buttons: a card run from one part.
 `Session`: a saved session.
+One-off card runs from search results are not available yet; practice goes
+through a session.
 
 ## Practising
 

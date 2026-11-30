@@ -40,12 +40,12 @@ in the canonical files; superseded drafts are in git history.
   or queued cards; `global_counter` is the shared scheduling seed.
 - A session stores the Worker-formatted `created_from` and `active_cap`; both
   are shown read-only.
-- Card commands and card runs are ephemeral study tools; sessions save
-  progress. Card runs use the full search; session filters match identity
-  only.
-- Cards are independent; sessions and card runs are series instances. The
-  chain is the session's order; other orderings are future series, not card
-  types.
+- Sessions save progress and are the only practice series for now. Stateless
+  card views, grading and card runs were removed in November 2026; session
+  filters match identity only.
+- Cards are independent; sessions are the current series instance. The chain
+  is the session's order; other orderings and non-session series are future
+  work, not different card types.
 - UI: book-like paper, Hebrew RTL with Latin/English LTR. The look-ahead is a
   fixed-centre window; completed cards dim, the live card is marked, and the
   main card follows the focus. The browser stops its arrows at the live card,
@@ -58,9 +58,10 @@ in the canonical files; superseded drafts are in git history.
   Worker route. The footer carries one linked credit line.
 - Scope: the browser has L, search, session creation and the session drawer,
   the Worker-owned window timeline, redo, the designed L/E/R faces and thin C/F
-  forms; E/R/C/F face design is complete, C/F implementation and card runs
-  remain. The Python CLI targets the removed session routes and is
-  intentionally broken until a later pass.
+  forms; E/R/C/F face design is complete, C/F implementation remains.
+  Non-session series are future work. The Python CLI targets the removed
+  session routes and is intentionally broken until a later pass; its per-card
+  commands and card runs are removed.
 - Card faces are bilingual (Hebrew-major, English-minor), share the L/E
   identity block and the R/C/F prompt block, and keep a fixed frame and
   illustration plate; F is מבחן / Test. The card foot mirrors the timeline

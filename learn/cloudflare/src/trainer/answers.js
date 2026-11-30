@@ -1,7 +1,7 @@
 /* Grade one answer against a card view.
  *
- * Session answers and stateless card practice share this function so their
- * feedback shapes and retry rules cannot drift.
+ * Session answers use this function so their feedback shapes and retry rules
+ * cannot drift.
  */
 
 import {

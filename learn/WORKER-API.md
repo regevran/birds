@@ -167,9 +167,6 @@ Common status codes:
 | POST | `/app/sessions/<id>/check` | grade one session card; return its window |
 | POST | `/app/sessions/<id>/advance` | move the window focus along the timeline |
 | POST | `/app/birds` | search birds and etymology element meanings |
-| POST | `/app/cards` | build one stateless card view |
-| POST | `/app/cards/run` | filter search results for a card run |
-| POST | `/app/cards/answer` | grade one stateless card attempt |
 
 ## Health
 
@@ -807,10 +804,24 @@ accepted. The target is clamped to the timeline ends. Any card in
 never grades, records or writes; the session is unchanged. A client that wants
 the window around a card without moving can send `delta: 0`.
 
-## Stateless cards
+## Card payloads
 
-These routes do not read or write progress. They use the same card and grading
-code as sessions.
+A session window exposes the focused card as `focus.card`. Its shape depends
+on the card type:
+
+| Type | Fields |
+|---|---|
+| L | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `parts[]`, `bridge[]`, `whole_names[]` |
+| E | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `rows[]`; each row has `element_id`, `latin_forms[]`, `theme`, `options[]`, `option_glosses[]` (English, aligned with `options`) |
+| R | `species_id`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `options[]`; each option has `latin`, `species_id` |
+| C | `species_id`, `family`, `hebrew`, `genus_parts[]`, `epithet_parts[]`; each part has `hebrew`, `first_letter`, `length` |
+| F | `species_id`, `family`, `hebrew` |
+
+L is a learning card and intentionally shows the full name. R options and E
+choices contain the correct value among distractors, but do not mark it. No
+card view contains an explicit correct-answer field.
+
+## Search
 
 ### `POST /app/birds`
 
@@ -901,166 +912,6 @@ search results only; saved-session filters in `/app/sessions` still match
 identity fields only, so a session is never filtered by a gloss.
 
 
-### `POST /app/cards/run`
-
-Searches and filters in one Worker call, returning only birds that can make the
-requested card type plus the number skipped and the reason. `L` accepts every
-bird; `E` needs split elements; `R`, `C` and `F` need a Hebrew name.
-
-```sh
-curl -s "$BASE/app/cards/run" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"q":"warbler","card_type":"F"}'
-```
-
-```json
-{
-  "birds": [
-    {
-      "species_id": "acrocephalus-agricola",
-      "latin": "Acrocephalus agricola",
-      "english": "Paddyfield warbler",
-      "hebrew": "קנית אורז",
-      "family": "Acrocephalidae",
-      "family_he": "קניתיים",
-      "order": "Passeriformes",
-      "status": "A",
-      "status_categories": ["accidental"],
-      "has_hebrew": true,
-      "has_parts": true,
-      "matched": []
-    }
-  ],
-  "skipped": 1,
-  "skip_reason": "no Hebrew"
-}
-```
-
-`skip_reason` is empty when nothing was skipped. The birds keep search order.
-
-### `POST /app/cards`
-
-```sh
-curl -s "$BASE/app/cards" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"species_id":"acrocephalus-agricola","card_type":"F","seed":7}'
-```
-
-```json
-{
-  "card": {
-    "card_type": "F",
-    "species_id": "acrocephalus-agricola",
-    "family": "Acrocephalidae",
-    "hebrew": "קנית אורז"
-  }
-}
-```
-
-`card_type` is `L`, `E`, `R`, `C` or `F` and is case-insensitive. `seed`
-defaults to 0 and controls the option order for E/R.
-
-Card payload shapes:
-
-| Type | Fields |
-|---|---|
-| L | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `parts[]`, `bridge[]`, `whole_names[]` |
-| E | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `rows[]`; each row has `element_id`, `latin_forms[]`, `theme`, `options[]`, `option_glosses[]` (English, aligned with `options`) |
-| R | `species_id`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `options[]`; each option has `latin`, `species_id` |
-| C | `species_id`, `family`, `hebrew`, `genus_parts[]`, `epithet_parts[]`; each part has `hebrew`, `first_letter`, `length` |
-| F | `species_id`, `family`, `hebrew` |
-
-Card views never contain an explicit correct-answer field. L is a learning
-card and intentionally shows the full name. R options and E choices contain
-the correct value among distractors, but do not mark it.
-
-Unknown birds return `404 bird_not_found`; unsupported card types return
-`400 unsupported_card`; an E card for a bird without split elements, or an
-R/C/F card for a bird without Hebrew, returns `400 no_split_elements` or
-`400 no_hebrew`.
-
-### `POST /app/cards/answer`
-
-Grade one attempt against a stateless card. `attempt` is the client's retry
-counter: `1` for the first attempt, `2` for the second. It defaults to `1`.
-
-```sh
-curl -s "$BASE/app/cards/answer" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "species_id": "acrocephalus-agricola",
-    "card_type": "F",
-    "seed": 7,
-    "attempt": 1,
-    "response": "Corvus corax"
-  }'
-```
-
-First wrong attempt:
-
-```json
-{
-  "feedback": {
-    "kind": "retry",
-    "response": "corvus corax",
-    "message": "wrong; try again"
-  }
-}
-```
-
-Same request with `"attempt": 2`:
-
-```json
-{
-  "feedback": {
-    "kind": "latin",
-    "result": {
-      "response": "corvus corax",
-      "expected": "Acrocephalus agricola",
-      "outcome": "wrong",
-      "genus_ok": false,
-      "epithet_ok": false,
-      "distance": 14,
-      "words": [
-        {
-          "expected": "acrocephalus",
-          "response": "corvus",
-          "status": "wrong",
-          "distance": 8
-        },
-        {
-          "expected": "agricola",
-          "response": "corax",
-          "status": "wrong",
-          "distance": 6
-        }
-      ]
-    }
-  }
-}
-```
-
-Request fields by card type:
-
-| Type | Body |
-|---|---|
-| E | `{"species_id":"...","card_type":"E","seed":7,"attempt":1,"choices":{"acro":"...","cephalus":"..."}}` |
-| R | `{"species_id":"...","card_type":"R","seed":7,"attempt":1,"choice":"acrocephalus-agricola"}` |
-| C/F | `{"species_id":"...","card_type":"C","seed":7,"attempt":1,"response":"Acrocephalus agricola"}` |
-
-Behavior:
-
-- E is graded in one pass and always returns all rows.
-- R/C/F return a sanitized `retry` on attempt 1 and the full result on attempt 2.
-- A near miss on C/F returns the full result immediately.
-- A correct answer returns the full result.
-- L returns `400 not_answerable`.
-- `attempt` must be `1` or `2`; missing values default to `1`.
-- An invalid seed returns `400 invalid_request`.
-
 ## Complete example flow
 
 ```sh
@@ -1077,34 +928,14 @@ curl -s "$BASE/app/birds" \
   -H 'Content-Type: application/json' \
   -d '{"q":"paddyfield warbler"}'
 
-# 2. Build an F card.
-curl -s "$BASE/app/cards" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"species_id":"acrocephalus-agricola","card_type":"F","seed":7}'
-
-# 3. First wrong attempt: sanitized retry.
-curl -s "$BASE/app/cards/answer" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"species_id":"acrocephalus-agricola","card_type":"F","seed":7,
-       "attempt":1,"response":"Corvus corax"}'
-
-# 4. Second wrong attempt: expected answer included.
-curl -s "$BASE/app/cards/answer" \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"species_id":"acrocephalus-agricola","card_type":"F","seed":7,
-       "attempt":2,"response":"Corvus corax"}'
-
-# 5. Create a saved session.
+# 2. Create a saved session.
 curl -s "$BASE/app/sessions" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Demo","filter":{"search":"paddyfield"},
        "settings":{"active_cap":1},"seed":7}'
 
-# 6. Use the returned session_id and focus.uid, then check the L card.
+# 3. Use the returned session_id and focus.uid, then check the L card.
 curl -s "$BASE/app/sessions/20261122-1831-3c34/check" \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
@@ -1115,14 +946,10 @@ curl -s "$BASE/app/sessions/20261122-1831-3c34/check" \
 
 | Error | Status | Typical cause |
 |---|---|---|
-| `invalid_request` | 400 | missing field, wrong type, bad seed/attempt |
+| `invalid_request` | 400 | missing field or wrong type |
 | `invalid_json` | 400 | body is not JSON |
 | `invalid_action` | 400 | wrong `action` for the checked card |
 | `invalid_settings` | 400 | invalid session setting |
-| `unsupported_card` | 400 | card type is not L/E/R/C/F |
-| `not_answerable` | 400 | attempting to answer an L card |
-| `no_hebrew` | 400 | R/C/F card for a bird without Hebrew |
-| `no_split_elements` | 400 | E card for a bird without split elements |
 | `invalid_credentials` | 401 | wrong username or password |
 | `not_current` | 409 | a future card was checked instead of advanced to |
 | `unauthorized` | 401 | missing or malformed token |
@@ -1131,7 +958,6 @@ curl -s "$BASE/app/sessions/20261122-1831-3c34/check" \
 | `not_found` | 404 | unknown route or file |
 | `session_not_found` | 404 | unknown session id or handle |
 | `session_ambiguous` | 409 | a session handle matches several sessions |
-| `bird_not_found` | 404 | unknown species id |
 | `method_not_allowed` | 405 | wrong method |
 | `stale_card` | 409 | `card_uid` is not in the session |
 | `session_name_taken` | 409 | another session already uses the name |

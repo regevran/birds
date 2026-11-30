@@ -1,8 +1,7 @@
 """Text client for the Worker-owned trainer.
 
-The Worker owns search, cards, grading and sessions. This module parses
-commands, collects input and renders the JSON views; it holds no bird data and
-no trainer rules.
+The Worker owns search and sessions. This module parses commands, collects
+input and renders the JSON views; it holds no bird data and no trainer rules.
 """
 
 from __future__ import annotations
@@ -11,7 +10,6 @@ import atexit
 import getpass
 import os
 import re
-import secrets
 import shlex
 import sys
 from dataclasses import dataclass
@@ -19,7 +17,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .cards.models import (
-    CardType,
     CardView,
     ConstructCardView,
     ElementsCardView,
@@ -27,7 +24,6 @@ from .cards.models import (
     ProduceCardView,
     RecognizeCardView,
 )
-from .cards.results import ElementResult, LatinResult
 from .cards.text import (
     render_card,
     render_element_results,
@@ -57,11 +53,6 @@ _COMMANDS = """\
 Commands:
   /<text>                                       search birds, e.g. /acro
   list|find|birds|search <text>                 search birds, e.g. search acro
-  card L|L|l <species|search>                   show a Learn card
-  card E|E|e <species|search> [--seed N]        practise an Elements card
-  card R|R|r <species|search> [--seed N]        practise a Recognize card
-  card C|C|c <species|search>                   practise a Construct card
-  card F|F|f <species|search>                   practise a Produce card
   login --server <url> [--username <name>]      log in to the progress store
   logout                                        forget the stored login
   whoami                                        show the signed-in account
@@ -96,85 +87,6 @@ Results show a `matched` column when an element caused the match, for example
 `acrido (=locust)`, followed by an `Elements matching ...` section with the
 glosses, theme, origin and bird count. Session filters match names only.
 """
-
-_CARD_USAGE = """\
-Usage: card L|E|R|C|F <species|search>
-       card E|R <species|search> [--seed N]
-       L|E|R|C|F <species|search>
-
-L  learning card: full name, classification, parts and notes (prints only)
-E  elements: choose the Hebrew meaning of each element
-R  recognize: choose the matching Latin name
-C  construct: type the Latin name with a scaffold
-F  produce: type the Latin name without a scaffold
-
-E, R, C and F prompt for answers when run from a shell. --seed N reproduces
-E/R option order. Run 'card <type> --help' for one card's question and response.
-"""
-
-_CARD_TYPE_HELP = {
-    "L": """\
-Usage: card L <species|search>
-
-Shows the learning card: Latin, English and Hebrew names, family, order,
-status, etymology parts, bridge matches and whole-word notes. L only prints and
-has no answer prompt. This is the reference view when you want the answer.
-""",
-    "E": """\
-Usage: card E <species|search> [--seed N]
-
-Question:
-  One row per element. Each row shows its theme and numbered Hebrew gloss
-  options, and the options stay within that theme.
-
-  <element> [1-N]: <option number>
-  Enter one option number per row.
-
-Response:
-  Feedback shows the chosen and correct glosses and the correct/total score.
-  Each E card gets a fresh option order; --seed N reproduces one.
-""",
-    "R": """\
-Usage: card R <species|search> [--seed N]
-
-Question:
-  Which Latin name matches the Hebrew name? The options are numbered Latin
-  names.
-
-  [1-N]: <option number>
-  Enter one option number.
-
-Response:
-  A wrong choice gets one retry without revealing the answer; a second wrong
-  reveals the correct Latin. All species sharing the prompt's Hebrew name are
-  accepted. Each R card gets a fresh option order; --seed N reproduces one.
-""",
-    "C": """\
-Usage: card C <species|search>
-
-Question:
-  Shows the Hebrew name and a scaffold: word shapes, part lengths and, for
-  split parts, Hebrew glosses.
-
-  Latin: <answer>
-  Type the full Latin name.
-
-Response:
-  A near miss moves on; a wrong answer gets one retry, then reveals the answer.
-""",
-    "F": """\
-Usage: card F <species|search>
-
-Question:
-  Shows only the Hebrew name; there is no scaffold.
-
-  Latin: <answer>
-  Type the full Latin name.
-
-Response:
-  A near miss moves on; a wrong answer gets one retry, then reveals the answer.
-""",
-}
 
 _LOGIN_USAGE = """\
 Usage: login --server <url> [--username <name>]
@@ -298,23 +210,12 @@ See `python3 -m trainer login --help`, `logout --help` or `whoami --help`.
 """
 
 
-def _card_help(card_type: str | None = None) -> str:
-    if card_type in _CARD_TYPE_HELP:
-        return _CARD_TYPE_HELP[card_type]
-    return _CARD_USAGE
-
-
 def _help_for(words: list[str]) -> str:
     if not words:
         return _TOP_HELP
     first = words[0].lower()
     if words[0].startswith("/") or first in _SEARCH_ALIASES:
         return _SEARCH_USAGE
-    if first == "card":
-        kind = words[1].upper() if len(words) > 1 else ""
-        return _card_help(kind)
-    if len(words[0]) == 1 and words[0].upper() in _CARD_TYPE_HELP:
-        return _card_help(words[0].upper())
     if first == "login":
         return _LOGIN_USAGE
     if first == "logout":
@@ -348,42 +249,6 @@ Search mode:
               return to the previous prompt
 """
 
-_E_HELP = """\
-Elements card:
-  1-N         choose an option
-  /text       search birds; list/find/birds/search <text> also work
-  ?           show this message
-  exit, quit, Ctrl-D, Esc (press Esc, then Enter)
-              abandon this card and return to card>
-"""
-
-_R_HELP = """\
-Recognize card:
-  1-N         choose the Latin name
-  /text       search birds; list/find/birds/search <text> also work
-  ?           show this message
-  exit, quit, Ctrl-D, Esc (press Esc, then Enter)
-              abandon this card and return to card>
-"""
-
-_C_HELP = """\
-Construct card:
-  type the full Latin name; case and spacing are ignored
-  /text       search birds; list/find/birds/search <text> also work
-  ?           show this message
-  exit, quit, Ctrl-D, Esc (press Esc, then Enter)
-              abandon this card and return to card>
-"""
-
-_F_HELP = """\
-Produce card:
-  type the full Latin name; case and spacing are ignored
-  /text       search birds; list/find/birds/search <text> also work
-  ?           show this message
-  exit, quit, Ctrl-D, Esc (press Esc, then Enter)
-              abandon this card and return to card>
-"""
-
 _SESSION_HELP = """\
 Saved session:
   answer the current card as usual
@@ -410,19 +275,9 @@ def main(argv: list[str] | None = None) -> int:
         if page is not None:
             print(page)
             return 0
-        _dispatch(args, reverse_hebrew, interactive=_practises(args))
+        _dispatch(args, reverse_hebrew)
         return 0
     return _interactive(reverse_hebrew)
-
-
-def _practises(args: list[str]) -> bool:
-    """True when the command is an E/R/C/F card command run from a shell.
-
-    Answerable cards prompt directly; L only prints. Inside the client every
-    command is already interactive.
-    """
-    words = args[1:] if args[0].lower() == "card" else args
-    return bool(words) and words[0].upper() in ("E", "R", "C", "F")
 
 
 def _interactive(reverse_hebrew: bool) -> int:
@@ -430,7 +285,7 @@ def _interactive(reverse_hebrew: bool) -> int:
     print("Trainer text client. Type 'help' for commands.")
     while True:
         try:
-            raw = _read_line("card> ")
+            raw = _read_line("trainer> ")
         except (_Up, KeyboardInterrupt):
             print()
             return 0
@@ -562,17 +417,7 @@ def _dispatch(
             else:
                 _list_command(app, args[1:], reverse_hebrew)
         return True
-    if command == "card":
-        _card_command(
-            args[1:], reverse_hebrew, interactive=interactive
-        )
-        return True
-    try:
-        CardType(args[0].upper())
-    except ValueError:
-        print(f"unknown command: {args[0]!r}; type 'help'")
-    else:
-        _card_command(args, reverse_hebrew, interactive=interactive)
+    print(f"unknown command: {args[0]!r}; type 'help'")
     return True
 
 
@@ -1450,107 +1295,6 @@ def _search_mode(
             _list_command(app, [query], reverse_hebrew)
 
 
-def _card_command(
-    args: list[str],
-    reverse_hebrew: bool,
-    *,
-    interactive: bool = False,
-) -> None:
-    usage = (
-        'usage: card L|E|R|C|F <species|search> [--seed N] '
-        '(or L|E|R|C|F ...)'
-    )
-    if len(args) < 2:
-        print(usage)
-        return
-
-    try:
-        card_type = CardType(args[0].upper())
-    except ValueError:
-        choices = ", ".join(member.value for member in CardType)
-        print(f"unknown card type {args[0]!r}; choose {choices}")
-        return
-
-    species_words: list[str] = []
-    seed = 0
-    seed_given = False
-    index = 1
-    while index < len(args):
-        option = args[index]
-        if option == "--seed" and index + 1 < len(args):
-            try:
-                seed = int(args[index + 1])
-            except ValueError:
-                print("--seed needs an integer")
-                return
-            seed_given = True
-            index += 2
-        elif option.startswith("--"):
-            print(f"unknown option: {option!r}")
-            return
-        else:
-            species_words.append(option)
-            index += 1
-
-    query = " ".join(species_words).strip()
-    if query.startswith("/"):
-        query = query[1:].strip()
-    if not query:
-        print(usage)
-        return
-
-    app = _require_app()
-    if app is None:
-        return
-    run = _card_run(app, query, card_type.value)
-    if run is None:
-        return
-    matches, skipped, skip_reason = run
-    if not matches:
-        if skipped:
-            print(
-                f"no birds matching "
-                f"{_display_query(query, reverse_hebrew)!r} can make a card of "
-                f"type {card_type.value} "
-                f"({skipped} skipped: {skip_reason})"
-            )
-        else:
-            print(f"bird {_display_query(query, reverse_hebrew)!r} not found")
-        return
-
-    # E/R option order is deterministic given a seed.  Practised cards get
-    # fresh variety; --seed reproduces an exact card or run.
-    if (
-        interactive
-        and not seed_given
-        and card_type in (CardType.E, CardType.R)
-    ):
-        seed = secrets.randbelow(1_000_000_000)
-
-    if len(matches) == 1 and skipped == 0:
-        _single_card(
-            app,
-            matches[0],
-            card_type,
-            seed,
-            reverse_hebrew,
-            interactive=interactive,
-        )
-        return
-
-    _run_cards(
-        app,
-        card_type,
-        query,
-        matches,
-        skipped,
-        skip_reason,
-        seed,
-        reverse_hebrew,
-        interactive=interactive,
-    )
-
-
 def _print_cloud_failure(
     action: str, app: cloud.CloudApp, exc: cloud.CloudError
 ) -> None:
@@ -1648,557 +1392,6 @@ def _search_birds(
         print("invalid Worker search response")
         return None
     return _SearchResults(birds=birds, elements=elements)
-
-
-def _card_run(
-    app: cloud.CloudApp, query: str, card_type: str
-) -> tuple[list[_SearchBird], int, str] | None:
-    try:
-        document = app.card_run(query, card_type)
-    except cloud.CloudError as exc:
-        _print_cloud_failure("card", app, exc)
-        return None
-    try:
-        birds = [_search_bird(item) for item in document["birds"]]
-        skipped = int(document["skipped"])
-        skip_reason = str(document["skip_reason"])
-    except (KeyError, TypeError, ValueError):
-        print("invalid Worker card-run response")
-        return None
-    return birds, skipped, skip_reason
-
-
-def _card_from_worker(
-    app: cloud.CloudApp,
-    species_id: str,
-    card_type: str,
-    seed: int,
-) -> CardView | None:
-    try:
-        document = app.card_view(species_id, card_type, seed)
-        return card_view_from_json(document.get("card"))
-    except cloud.CloudError as exc:
-        _print_cloud_failure("card", app, exc)
-        return None
-    except InvalidRequest as exc:
-        print(f"invalid Worker card: {exc}")
-        return None
-
-
-def _single_card(
-    app: cloud.CloudApp,
-    bird: _SearchBird,
-    card_type: CardType,
-    seed: int,
-    reverse_hebrew: bool,
-    *,
-    interactive: bool,
-) -> None:
-    view = _card_from_worker(app, bird.species_id, card_type.value, seed)
-    if view is None:
-        return
-
-    if interactive:
-        if isinstance(view, ElementsCardView):
-            _answer_interactively(app, bird, view, seed, reverse_hebrew)
-            return
-        if isinstance(view, RecognizeCardView):
-            _answer_recognize(app, bird, view, seed, reverse_hebrew)
-            return
-        if isinstance(view, (ConstructCardView, ProduceCardView)):
-            _answer_typed(
-                app,
-                bird,
-                view,
-                seed,
-                reverse_hebrew,
-                _C_HELP if isinstance(view, ConstructCardView) else _F_HELP,
-            )
-            return
-
-    print(render_card(view, reverse_hebrew=reverse_hebrew))
-
-
-@dataclass
-class _RunStats:
-    total: int
-    completed: int = 0
-    element_correct: int = 0
-    element_total: int = 0
-    first_try: int = 0
-    retry: int = 0
-    revealed: int = 0
-    near_miss: int = 0
-
-
-def _run_cards(
-    app: cloud.CloudApp,
-    card_type: CardType,
-    query: str,
-    matches: list[_SearchBird],
-    skipped: int,
-    skip_reason: str,
-    seed: int,
-    reverse_hebrew: bool,
-    *,
-    interactive: bool,
-) -> None:
-    print(
-        _run_header(
-            card_type,
-            query,
-            len(matches),
-            skipped,
-            skip_reason,
-            reverse_hebrew,
-        )
-    )
-    stats = _RunStats(total=len(matches))
-    stopped = False
-
-    for offset, bird in enumerate(matches):
-        position = (offset + 1, stats.total)
-        card_seed = seed + offset
-        view = _card_from_worker(
-            app, bird.species_id, card_type.value, card_seed
-        )
-        if view is None:
-            stopped = True
-            break
-
-        if not interactive:
-            print(
-                render_card(
-                    view,
-                    reverse_hebrew=reverse_hebrew,
-                    position=position,
-                )
-            )
-            print()
-            continue
-
-        if isinstance(view, LearnCardView):
-            print(
-                render_card(
-                    view,
-                    reverse_hebrew=reverse_hebrew,
-                    position=position,
-                )
-            )
-        elif isinstance(view, ElementsCardView):
-            results = _answer_interactively(
-                app,
-                bird,
-                view,
-                card_seed,
-                reverse_hebrew,
-                position=position,
-            )
-            if results is None:
-                stopped = True
-                break
-            stats.element_correct += sum(
-                result.correct for result in results
-            )
-            stats.element_total += len(results)
-        elif isinstance(view, RecognizeCardView):
-            outcome = _answer_recognize(
-                app,
-                bird,
-                view,
-                card_seed,
-                reverse_hebrew,
-                position=position,
-            )
-            if outcome is None:
-                stopped = True
-                break
-            _count_recognize(stats, outcome)
-        elif isinstance(view, (ConstructCardView, ProduceCardView)):
-            outcome = _answer_typed(
-                app,
-                bird,
-                view,
-                card_seed,
-                reverse_hebrew,
-                _C_HELP if isinstance(view, ConstructCardView) else _F_HELP,
-                position=position,
-            )
-            if outcome is None:
-                stopped = True
-                break
-            _count_latin(stats, outcome)
-        else:
-            raise TypeError(f"cannot present {type(view).__name__}")
-
-        stats.completed += 1
-        if offset + 1 < stats.total and not _wait_for_next():
-            stopped = True
-            break
-
-    if not interactive:
-        return
-    _print_run_summary(card_type, stats, stopped)
-
-
-def _count_recognize(stats: _RunStats, outcome: str) -> None:
-    if outcome == "first":
-        stats.first_try += 1
-    elif outcome == "retry":
-        stats.retry += 1
-    else:
-        stats.revealed += 1
-
-
-def _count_latin(stats: _RunStats, outcome: str) -> None:
-    if outcome == "first":
-        stats.first_try += 1
-    elif outcome == "near_miss":
-        stats.near_miss += 1
-    elif outcome == "retry":
-        stats.retry += 1
-    else:
-        stats.revealed += 1
-
-
-def _run_header(
-    card_type: CardType,
-    query: str,
-    count: int,
-    skipped: int,
-    skip_reason: str,
-    reverse_hebrew: bool,
-) -> str:
-    line = (
-        f"{card_type.value} run: {count} "
-        f"bird{'s' if count != 1 else ''} matching "
-        f"{_display_query(query, reverse_hebrew)!r}"
-    )
-    if skipped:
-        line += f" ({skipped} skipped: {skip_reason})"
-    return line
-
-
-def _wait_for_next() -> bool:
-    while True:
-        try:
-            raw = _read_line("  [Enter] next, exit to stop: ")
-        except _Up:
-            return False
-        if not raw.strip():
-            return True
-        print("press Enter for the next card, or exit to stop")
-
-
-def _print_run_summary(
-    card_type: CardType,
-    stats: _RunStats,
-    stopped: bool,
-) -> None:
-    if stopped:
-        print(
-            f"{card_type.value} run stopped after {stats.completed} "
-            f"of {stats.total} cards."
-        )
-        return
-    if card_type is CardType.E:
-        print(
-            f"E run complete: {stats.total} cards, "
-            f"{stats.element_correct}/{stats.element_total} "
-            "elements correct."
-        )
-    elif card_type is CardType.R:
-        print(
-            f"R run complete: {stats.total} cards, "
-            f"first try {stats.first_try}, retry {stats.retry}, "
-            f"revealed {stats.revealed}."
-        )
-    elif card_type in (CardType.C, CardType.F):
-        print(
-            f"{card_type.value} run complete: {stats.total} cards, "
-            f"first try {stats.first_try}, near miss {stats.near_miss}, "
-            f"retry {stats.retry}, revealed {stats.revealed}."
-        )
-    else:
-        print(f"L run complete: {stats.total} cards.")
-
-
-def _grade_worker(
-    app: cloud.CloudApp,
-    bird: _SearchBird,
-    card_type: str,
-    seed: int,
-    attempt: int,
-    *,
-    choices: dict[str, str] | None = None,
-    choice: str | None = None,
-    response: str | None = None,
-) -> dict | None:
-    try:
-        return app.grade_card(
-            bird.species_id,
-            card_type,
-            seed,
-            attempt,
-            choices=choices,
-            choice=choice,
-            response=response,
-        )
-    except cloud.CloudError as exc:
-        _print_cloud_failure("grading", app, exc)
-        return None
-    except InvalidRequest as exc:
-        print(f"invalid Worker response: {exc}")
-        return None
-
-
-def _feedback(document: dict | None) -> dict | None:
-    if document is None:
-        return None
-    feedback = document.get("feedback")
-    return feedback if isinstance(feedback, dict) else None
-
-
-def _answer_recognize(
-    app: cloud.CloudApp,
-    bird: _SearchBird,
-    view: RecognizeCardView,
-    seed: int,
-    reverse_hebrew: bool,
-    *,
-    position: tuple[int, int] | None = None,
-) -> str | None:
-    print(
-        render_card(
-            view, reverse_hebrew=reverse_hebrew, position=position
-        )
-    )
-    attempt = 1
-    while True:
-        try:
-            raw = _read_line(f"  choice [1-{len(view.options)}]: ")
-        except _Up:
-            print("card cancelled.")
-            return None
-        text = raw.strip()
-        if text == "?":
-            print(_R_HELP)
-            print(
-                render_card(
-                    view, reverse_hebrew=reverse_hebrew, position=position
-                )
-            )
-            continue
-        query = _search_request(text)
-        if query is not None:
-            _search_mode(app, query, reverse_hebrew)
-            print(
-                render_card(
-                    view, reverse_hebrew=reverse_hebrew, position=position
-                )
-            )
-            continue
-        try:
-            number = int(text)
-        except ValueError:
-            print(
-                "enter an option number, /text to search, "
-                "? for help, or exit"
-            )
-            continue
-        if not 1 <= number <= len(view.options):
-            print(f"choose 1-{len(view.options)}")
-            continue
-        document = _grade_worker(
-            app,
-            bird,
-            "R",
-            seed,
-            attempt,
-            choice=view.options[number - 1].species_id,
-        )
-        feedback = _feedback(document)
-        if feedback is None:
-            return None
-        if feedback.get("kind") == "retry":
-            print(
-                f"  wrong: chose {feedback.get('chosen', '?')!r}; "
-                "try again."
-            )
-            attempt = 2
-            continue
-        if feedback.get("kind") != "recognize":
-            print("invalid Worker feedback")
-            return None
-        try:
-            result = recognize_result_from_json(feedback.get("result"))
-        except InvalidRequest as exc:
-            print(f"invalid Worker feedback: {exc}")
-            return None
-        print(render_recognize_result(result))
-        if result.correct:
-            return "first" if attempt == 1 else "retry"
-        return "revealed"
-
-
-def _answer_interactively(
-    app: cloud.CloudApp,
-    bird: _SearchBird,
-    view: ElementsCardView,
-    seed: int,
-    reverse_hebrew: bool,
-    *,
-    position: tuple[int, int] | None = None,
-) -> tuple[ElementResult, ...] | None:
-    print(
-        render_card(
-            view, reverse_hebrew=reverse_hebrew, position=position
-        )
-    )
-    answers: dict[str, str] = {}
-    for index, row in enumerate(view.rows):
-        label = ", ".join(row.latin_forms)
-        while True:
-            try:
-                raw = _read_line(f"  {label} [1-{len(row.options)}]: ")
-            except _Up:
-                print("card cancelled.")
-                return None
-            text = raw.strip()
-            if text == "?":
-                print(_E_HELP)
-                print(
-                    render_element_row(
-                        view, index, reverse_hebrew=reverse_hebrew
-                    )
-                )
-                continue
-            query = _search_request(text)
-            if query is not None:
-                _search_mode(app, query, reverse_hebrew)
-                print(
-                    render_element_row(
-                        view, index, reverse_hebrew=reverse_hebrew
-                    )
-                )
-                continue
-            try:
-                number = int(text)
-            except ValueError:
-                print(
-                    "enter an option number, /text to search, "
-                    "? for help, or exit"
-                )
-                continue
-            if not 1 <= number <= len(row.options):
-                print(f"choose 1-{len(row.options)}")
-                continue
-            answers[row.element_id] = row.options[number - 1]
-            break
-    document = _grade_worker(
-        app, bird, "E", seed, 1, choices=answers
-    )
-    feedback = _feedback(document)
-    if feedback is None or feedback.get("kind") != "elements":
-        if feedback is not None:
-            print("invalid Worker feedback")
-        return None
-    try:
-        results = element_results_from_json(feedback.get("results"))
-    except InvalidRequest as exc:
-        print(f"invalid Worker feedback: {exc}")
-        return None
-    print()
-    print(render_element_results(view, results, reverse_hebrew=reverse_hebrew))
-    return results
-
-
-def _answer_typed(
-    app: cloud.CloudApp,
-    bird: _SearchBird,
-    view: ConstructCardView | ProduceCardView,
-    seed: int,
-    reverse_hebrew: bool,
-    help_text: str,
-    *,
-    position: tuple[int, int] | None = None,
-) -> str | None:
-    print(
-        render_card(
-            view,
-            reverse_hebrew=reverse_hebrew,
-            position=position,
-        )
-    )
-    attempt = 1
-    while True:
-        try:
-            raw = _read_line("  Latin: ")
-        except _Up:
-            print("card cancelled.")
-            return None
-        text = raw.strip()
-        if text == "?":
-            print(help_text)
-            print(
-                render_card(
-                    view,
-                    reverse_hebrew=reverse_hebrew,
-                    position=position,
-                )
-            )
-            continue
-        query = _search_request(text)
-        if query is not None:
-            _search_mode(app, query, reverse_hebrew)
-            print(
-                render_card(
-                    view,
-                    reverse_hebrew=reverse_hebrew,
-                    position=position,
-                )
-            )
-            continue
-        if not text:
-            print(
-                "type the Latin name, /text to search, "
-                "? for help, or exit"
-            )
-            continue
-        document = _grade_worker(
-            app,
-            bird,
-            view.card_type.value,
-            seed,
-            attempt,
-            response=text,
-        )
-        feedback = _feedback(document)
-        if feedback is None:
-            return None
-        if feedback.get("kind") == "retry":
-            print(
-                f"  wrong: chose {feedback.get('response', '?')!r}; "
-                "try again."
-            )
-            attempt = 2
-            continue
-        if feedback.get("kind") != "latin":
-            print("invalid Worker feedback")
-            return None
-        try:
-            result: LatinResult = latin_result_from_json(
-                feedback.get("result")
-            )
-        except InvalidRequest as exc:
-            print(f"invalid Worker feedback: {exc}")
-            return None
-        print(render_latin_result(result))
-        if result.outcome == "correct":
-            return "first" if attempt == 1 else "retry"
-        if result.outcome == "near_miss":
-            return "near_miss"
-        return "revealed"
 
 
 def _search_request(text: str) -> str | None:

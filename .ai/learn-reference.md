@@ -98,9 +98,11 @@ shows per-word marks. Hebrew/English grading is later.
 ## Series
 
 Cards are independent. A series supplies membership, ordering, persistence,
-progression and completion. Sessions and card runs are the two instances.
+progression and completion. Sessions are the only series instance for now; the
+former stateless card views, answers and card runs were removed in November
+2026. Future series can cover a single card for one bird up to the entire list.
 The chain is the session's order; other orders (R→C, R→E) are future series,
-not different card types. Card runs are ephemeral.
+not different card types.
 
 ## Deferred
 

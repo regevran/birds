@@ -13,6 +13,7 @@
 [x] Deploy the progress Worker - [details](.ai/learn-cloudflare.md)
 [ ] Deploy the v2 Worker, then wipe its leftover remote sessions and upload the v2 `users.json` with `learn-worker-users-deploy` (needs a remote login)
 [ ] Card views: add the fixed-head fields to C/F and English part glosses for C (E and R now carry them)
+[x] Remove the stateless card API (`/app/cards*`) and the CLI per-card commands and card runs
 
 ## CLI
 
@@ -29,7 +30,7 @@
 [ ] Split the search box result - add elements-parts to the right-bottom area
 [ ] Keep Check pressable when the typed answer is incomplete (C scaffold and F line); allow partial submissions
 [x] Wire the search actions: Session creation
-[-] Card runs from arbitrary search results
+[-] Non-session series from search results (single card through the whole list; replaces card runs)
 [-] Revisit create-or-switch for sessions - [details](.ai/learn-ui.md#open-questions)
 [ ] Design color template. Preffered as in ../personal_portfolio
 [x] Generate all bird illustrations from [huashu-bird-sticker](https://github.com/alchaincyf/huashu-bird-sticker) (565/565, R2)

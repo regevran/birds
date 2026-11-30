@@ -4,8 +4,8 @@ Status (2026-11-29): implemented — shell, L/E/R cards, search results and
 panel, Worker-owned window navigation over completed/current cards, thin C/F
 forms, session creation from the search, session drawer
 (switch/rename/delete). E/R/C/F face design is complete in `learn/design/`;
-C/F implementation is pending, along with card runs, settings, help and
-reader. Desktop only.
+C/F implementation is pending, along with settings, help, reader and
+non-session series. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.
@@ -99,8 +99,8 @@ mocks in `learn/design/`. Type colours are provisional.
 - Full card names in the UI; L/E/R/C/F is internal and CLI shorthand.
 - L is the decomposition: one column per Latin word (fragment, English
   meaning, Hebrew gloss, theme). The CLI bridge is not drawn.
-- A session and a card run look the same; only the context line and ending
-  differ.
+- A future series will reuse the same card surface; only the context line and
+  ending will differ.
 
 ## Look-ahead timeline
 
@@ -123,8 +123,8 @@ mocks in `learn/design/`. Type colours are provisional.
 
 ## Progress
 
-- Context line percentage: session birds with no pending or queued cards; a
-  card run's share of its matches. No lifetime counters.
+- Context line percentage: session birds with no pending or queued cards. No
+  lifetime counters.
 
 ## Sessions
 
@@ -140,26 +140,25 @@ mocks in `learn/design/`. Type colours are provisional.
 
 ## Search
 
-- One input; six actions by full name: Learn, Elements, Recognize, Construct,
-  Produce, Session.
+- One input; the Session action is wired. The disabled card actions are
+  placeholders for future series; one-off card runs are not available.
 - Results table: Latin, Order, Family, English, Hebrew; held left; column
   order movable and browser-local.
 - The selected row fills a 380–460 px panel: names, part chips, the 3×2 create
   grid pinned at the bottom, full-height illustration at the right. No panel
   scroll; parts wrap.
 - Query actions bind to the executed query; token actions bind to the selected
-  token. Only `Session` is wired; the card actions await card runs. Session
-  filters are identity-only; a meaning-only search can run cards but not
-  create a session.
-- Card runs use the card-run filter (E split parts; R/C/F Hebrew), show
-  skipped birds and the reason, and never change session state.
+  token. Only `Session` is wired. Session filters are identity-only; a
+  meaning-only search cannot create a session.
+- Non-session series (including one-off card runs) are future work.
 
 ## Landing
 
-Valid token → the selected session's current card. A card run is not restored
-after reload or tab close.
+Valid token → the selected session's current card. Non-session series will not
+be restored after reload or tab close.
 
 ## Open
 
-- C/F faces; card runs from search results; create-or-switch; settings and
-  help; error surfaces; reader; manual list building; live search vs Enter.
+- C/F faces; non-session series from search results; create-or-switch;
+  settings and help; error surfaces; reader; manual list building; live search
+  vs Enter.
