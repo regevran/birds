@@ -41,8 +41,7 @@ images only. Images are not committed; the source is pinned in
 ## Documents
 
 `profile.json`: schema and app version, id/name, timestamps, `settings`
-(`active_cap` default 7, `out_of_scope_reviews`, `show_bridge`),
-`global_counter`. No mastery table.
+(`active_cap` default 7), `global_counter`. No mastery table.
 
 `session.json`: identity, `skill`, `status`, `filter` (families, orders,
 genera, statuses, search), `created_from`, settings, seed, initial pool,

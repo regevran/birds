@@ -24,8 +24,6 @@ export const SCHEMA_VERSION = 2;
 export const APP_VERSION = "0.1.0";
 export const DEFAULT_SETTINGS = Object.freeze({
   active_cap: 7,
-  out_of_scope_reviews: true,
-  show_bridge: true,
 });
 export const DEFAULT_FILTER = Object.freeze({
   families: [],
@@ -94,8 +92,6 @@ function normalizedSettings(settings = {}) {
   }
   return {
     active_cap: cap,
-    out_of_scope_reviews: Boolean(merged.out_of_scope_reviews),
-    show_bridge: Boolean(merged.show_bridge),
   };
 }
 
@@ -242,7 +238,6 @@ function chainSpecs(bird) {
 function cardSpec(card) {
   return {
     type: card.type,
-    hint_level: card.hint_level,
   };
 }
 
@@ -258,8 +253,6 @@ function buildCards(session, profile, group, { uid = newCardUid } = {}) {
       spec.type,
       index,
     ),
-    hint_level: spec.hint_level ?? 0,
-    revealed: false,
   }));
 }
 
@@ -371,7 +364,6 @@ function hardFailChain(card, uid = newCardUid) {
     ...card,
     uid: uid(),
     type: fallback,
-    revealed: false,
     seed: hashSeed(`${card.seed}:${fallback}`) % 1_000_000_000,
   };
   return [fresh];
@@ -435,7 +427,6 @@ export function createSession(
     history: [],
     session_card_count: 0,
     pending_retry_uid: null,
-    paused_review: null,
   };
   initialFill(catalog, profile, session, { uid });
   return session;
@@ -466,13 +457,12 @@ export function consume(
       [retryCard, ...later],
       seededRandom(`${session.seed}:soft:${profile.global_counter}`),
     );
-  } else if (result === "wrong" || result === "revealed") {
+  } else if (result === "wrong") {
     const later = takeLaterCards(session, card.species_id);
     const fallback = hardFailChain(card, uid);
     const failed = {
       ...card,
       uid: uid ? uid() : newCardUid(),
-      revealed: false,
       seed: hashSeed(`${card.seed}:failed`) % 1_000_000_000,
     };
     reinsertAhead(
@@ -611,7 +601,6 @@ export function redo(
   const failed = {
     ...redone.card,
     uid: uid ? uid() : newCardUid(),
-    revealed: false,
     seed: hashSeed(`${redone.card.seed}:failed`) % 1_000_000_000,
   };
   const later = buildCards(session, profile, group, { uid });
@@ -692,7 +681,6 @@ function windowFocus(catalog, session, item) {
     uid: card.uid,
     type: card.type,
     attempt: session.pending_retry_uid === card.uid ? 2 : 1,
-    revealed: card.revealed,
     hebrew: catalog.bird(card.species_id).hebrew,
     card: cardFor(catalog, card),
   };

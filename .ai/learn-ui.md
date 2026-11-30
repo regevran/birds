@@ -143,17 +143,17 @@ mocks in `learn/design/`. Type colours are provisional.
 
 ## Search
 
-- One input; the Session action is wired. The disabled card actions are
-  placeholders for future series; one-off card runs are not available.
+- One input; only the Session action is shown. Series/card-run actions return
+  with the future non-session series.
 - Results table: Latin, Order, Family, English, Hebrew; held left; column
   order movable and browser-local.
-- The selected row fills a 380–460 px panel: names, part chips, the 3×2 create
-  grid pinned at the bottom, full-height illustration at the right. Parts wrap;
+- The selected row fills a 380–460 px panel: names, part chips, the create
+  action pinned at the bottom, full-height illustration at the right. Parts wrap;
   when the panel is short the parts chip row scrolls internally so the create
   block stays visible. At the 160px floor the selected panel itself scrolls
   instead of clipping.
 - Query actions bind to the executed query; token actions bind to the selected
-  token. Only `Session` is wired. Session filters are identity-only; a
+  token. Only `Session` is present. Session filters are identity-only; a
   meaning-only search cannot create a session.
 - Non-session series (including one-off card runs) are future work.
 

@@ -343,9 +343,7 @@ curl -s "$BASE/app/profile" \
   "name": "ran",
   "global_counter": 0,
   "settings": {
-    "active_cap": 7,
-    "out_of_scope_reviews": true,
-    "show_bridge": true
+    "active_cap": 7
   },
   "created_at": "2026-11-22T12:00:00.000Z",
   "updated_at": "2026-11-22T12:00:00.000Z"
@@ -493,8 +491,6 @@ Request fields:
 | `filter.statuses` | status categories; default regular + introduced |
 | `filter.search` | every word must match id/Latin/English/Hebrew/family/order |
 | `settings.active_cap` | maximum active birds; default 7 |
-| `settings.out_of_scope_reviews` | stored flag; default true |
-| `settings.show_bridge` | stored flag; default true |
 | `seed` | non-negative integer; makes the queue reproducible |
 
 Only birds with Hebrew are eligible. A bird can appear in a new session even if it was completed before.
@@ -540,7 +536,6 @@ shape.
     "uid": "c_c5cfa622f7a5",
     "type": "C",
     "attempt": 1,
-    "revealed": false,
     "hebrew": "קנית אורז",
     "card": { }
   },
@@ -573,8 +568,7 @@ returns it, but `check` rejects it with `409 not_current`.
 `focus.attempt` is the attempt number the next `check` of that card would use:
 `1` normally, or `2` when the session's single `pending_retry_uid` names that
 card. The attempt belongs to the session, not to the card and not to the
-client; no check request carries an attempt. `focus.revealed` is reserved for
-the card display.
+client; no check request carries an attempt.
 
 A session stores the one card whose first attempt was just missed as
 `pending_retry_uid` (or `null`). Every successful check clears the previous
@@ -790,9 +784,9 @@ Session rules:
 - First wrong R/C/F: retry; the card stays where it is (current or history)
   and the session's `pending_retry_uid` names it. The window focus then
   reports `attempt: 2`.
-- Second wrong or revealed: clear `pending_retry_uid`; a live card is consumed
-  and the fallback chain is inserted, while a history redo truncates as
-  described above.
+- Second wrong: clear `pending_retry_uid`; a live card is consumed and the
+  fallback chain is inserted, while a history redo truncates as described
+  above.
 - Near miss on C/F: consume and move the card plus its chain ahead.
 - Correct F completes the chain; there is no passing or review-level state.
 - L and E advance the queue after their result.

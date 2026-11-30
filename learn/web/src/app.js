@@ -1220,11 +1220,6 @@ function renderPanel() {
       <div class="panel-create">
         <span class="panel-label">create from <b class="sel-name">${escapeHtml(selected?.text ?? "—")}</b></span>
         <div class="create-grid">
-          <button class="create-btn" type="button" disabled style="--type: var(--t-L)"><span class="dot"></span>Learn</button>
-          <button class="create-btn" type="button" disabled style="--type: var(--t-E)"><span class="dot"></span>Elements</button>
-          <button class="create-btn" type="button" disabled style="--type: var(--t-R)"><span class="dot"></span>Recognize</button>
-          <button class="create-btn" type="button" disabled style="--type: var(--t-C)"><span class="dot"></span>Construct</button>
-          <button class="create-btn" type="button" disabled style="--type: var(--t-F)"><span class="dot"></span>Produce</button>
           <button class="create-btn create-btn--session" type="button" ${selected ? "" : "disabled"}><span class="dot dot--neutral"></span>Session</button>
         </div>
       </div>
