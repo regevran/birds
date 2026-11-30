@@ -540,7 +540,6 @@ shape.
     "uid": "c_c5cfa622f7a5",
     "type": "C",
     "attempt": 1,
-    "retry": false,
     "revealed": false,
     "hebrew": "קנית אורז",
     "card": { }
@@ -570,6 +569,19 @@ card.
 Building a window is a pure lookup by `card_uid`; any card in the two lists can
 be focused, including a future card. A future focus is a preview: `advance`
 returns it, but `check` rejects it with `409 not_current`.
+
+`focus.attempt` is the attempt number the next `check` of that card would use:
+`1` normally, or `2` when the session's single `pending_retry_uid` names that
+card. The attempt belongs to the session, not to the card and not to the
+client; no check request carries an attempt. `focus.revealed` is reserved for
+the card display.
+
+A session stores the one card whose first attempt was just missed as
+`pending_retry_uid` (or `null`). Every successful check clears the previous
+pointer before grading; only a `retry` sets it again. Nothing is special-cased
+by card type, so L and E clear it by being checked like any other card. A
+first wrong R/C/F sets it; a terminal outcome leaves it clear. Therefore only
+the most recently checked card can be at attempt 2.
 
 ### `DELETE /app/sessions/<id>`
 
@@ -680,17 +692,19 @@ Response:
 `window` is the shape described under `GET /app/sessions/<id>`, centred on the
 submitted `card_uid` always. The checked card stays the focus so the client can
 show the feedback there; its own state may change (a live success moves it into
-history). Only the future side of that window can change according to the card
-rules; a first wrong R/C/F keeps the card at `queue[0]`, a second wrong rebuilds
-what follows it.
+history). A first wrong R/C/F keeps a live card at `queue[0]` or leaves a
+history card in place; a second wrong rebuilds what follows it.
 
 A **correct or advance redo** records the result only: no cards are inserted,
-no bird is introduced, and the future does not change. A **wrong redo**
-truncates the history after the redone card, pours every invalidated card
-(completed future and planned queue) back into the per-bird pending pool,
-re-applies the failure retry, and returns a view in which everything after the
-redone card is unseen. Redo grading is a final attempt (`attempt` at least 2),
-so the first wrong answer is `wrong`, not `retry`.
+no bird is introduced, and the future does not change. A **wrong redo** follows
+the same two-attempt rule as a live card: the first wrong returns `retry`,
+sets `pending_retry_uid` to the redone card, and leaves the history and future
+unchanged; the second wrong truncates the history after the redone card, pours
+every invalidated card (completed future and planned queue) back into the
+per-bird pending pool, re-applies the failure retry, and returns a view in
+which everything after the redone card is unseen. Checking another card
+between those two attempts clears the pending retry, so the next visit starts
+fresh.
 
 #### Session feedback
 
@@ -773,12 +787,17 @@ The expected answer is not included on a retry.
 
 Session rules:
 
-- First wrong R/C/F: retry, card stays current with `attempt: 2`.
-- Second wrong or revealed: consume the card and insert the fallback chain.
+- First wrong R/C/F: retry; the card stays where it is (current or history)
+  and the session's `pending_retry_uid` names it. The window focus then
+  reports `attempt: 2`.
+- Second wrong or revealed: clear `pending_retry_uid`; a live card is consumed
+  and the fallback chain is inserted, while a history redo truncates as
+  described above.
 - Near miss on C/F: consume and move the card plus its chain ahead.
 - Correct F completes the chain; there is no passing or review-level state.
 - L and E advance the queue after their result.
-- Redos follow the same grading, but only a `wrong` redo changes the plan.
+- Redos follow the same grading: first wrong retries in place, final wrong
+  truncates, and only the final wrong redo changes the plan.
 
 ### `POST /app/sessions/<id>/advance`
 

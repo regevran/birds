@@ -509,7 +509,7 @@ test("a first wrong R answer is retried without consuming", async () => {
   view = response.window;
   assert.equal(view.focus.type, "R");
   assert.equal(view.focus.attempt, 2);
-  assert.equal(view.focus.retry, true);
+  assert.equal(Object.hasOwn(view.focus, "retry"), false);
   assert.equal(view.session.session_card_count, 2);
   assert.equal(view.session.global_counter, 2);
 
@@ -518,6 +518,93 @@ test("a first wrong R answer is retried without consuming", async () => {
   assert.equal(response.feedback.result.correct, true);
   assert.equal(response.window.focus.type, "C");
   assert.equal(response.window.session.session_card_count, 3);
+});
+
+test("a terminal check clears the retry for a history revisit", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  let view = await createSession(env, token);
+  view = await advanceTo(env, token, view, "R");
+  const recognizeUid = view.focus.uid;
+  const wrong = view.focus.card.options.find(
+    (option) => option.species_id !== SPECIES,
+  );
+
+  let response = await answer(env, token, view, {
+    action: "answer",
+    choice: wrong.species_id,
+  });
+  assert.equal(response.feedback.kind, "retry");
+  view = response.window;
+  response = await answer(env, token, view, answerBody(view));
+  assert.equal(response.feedback.kind, "recognize");
+  assert.equal(response.feedback.result.correct, true);
+  view = response.window;
+  assert.equal(view.focus.type, "C");
+
+  const revisit = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/check`,
+    {
+      method: "POST",
+      body: {
+        card_uid: recognizeUid,
+        action: "answer",
+        choice: wrong.species_id,
+      },
+    },
+  );
+  assert.equal(revisit.status, 200);
+  assert.equal(revisit.document.feedback.kind, "retry");
+  assert.equal(revisit.document.window.focus.attempt, 2);
+  assert.equal(revisit.document.window.session.history_size, 3);
+  assert.equal(
+    revisit.document.window.cards.find(
+      (card) => card.list === "queue" && card.position === 0,
+    ).type,
+    "C",
+  );
+});
+
+test("checking another card clears the pending retry", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  let view = await createSession(env, token);
+  view = await advanceTo(env, token, view, "R");
+  const wrong = view.focus.card.options.find(
+    (option) => option.species_id !== SPECIES,
+  );
+
+  let response = await answer(env, token, view, {
+    action: "answer",
+    choice: wrong.species_id,
+  });
+  assert.equal(response.feedback.kind, "retry");
+  view = response.window;
+  assert.equal(view.focus.attempt, 2);
+
+  const learnUid = view.cards.find(
+    (card) => card.list === "history" && card.type === "L",
+  ).uid;
+  const cleared = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/check`,
+    { method: "POST", body: { card_uid: learnUid, action: "advance" } },
+  );
+  assert.equal(cleared.status, 200);
+
+  view = await currentWindow(env, token, view);
+  assert.equal(view.focus.type, "R");
+  assert.equal(view.focus.attempt, 1);
+
+  response = await answer(env, token, view, {
+    action: "answer",
+    choice: wrong.species_id,
+  });
+  assert.equal(response.feedback.kind, "retry");
+  assert.equal(response.checked.focus.attempt, 2);
 });
 
 test("a C near miss moves the card back", async () => {
@@ -832,7 +919,7 @@ test("a session read carries a window at the current card", async () => {
   assert.equal(read.document.focus.position, 0);
 });
 
-test("a wrong redo of a completed card rewinds the future", async () => {
+test("a wrong redo retries first, then rewinds on the second wrong", async () => {
   const env = makeEnv();
   const token = await tokenFor();
   let view = await createSession(env, token);
@@ -848,24 +935,47 @@ test("a wrong redo of a completed card rewinds the future", async () => {
   view = response.window;
   assert.equal(view.focus.type, "C");
 
-  const redo = await appRequest(
+  const body = {
+    card_uid: recognizeUid,
+    action: "answer",
+    choice: wrong.species_id,
+  };
+  const first = await appRequest(
     env,
     token,
     `/app/sessions/${sessionId(view)}/check`,
-    {
-      method: "POST",
-      body: {
-        card_uid: recognizeUid,
-        action: "answer",
-        choice: wrong.species_id,
-      },
-    },
+    { method: "POST", body },
   );
-  assert.equal(redo.status, 200);
-  const window = redo.document.window;
+  assert.equal(first.status, 200);
+  assert.equal(first.document.feedback.kind, "retry");
+  let window = first.document.window;
+  assert.equal(window.focus.uid, recognizeUid);
+  assert.equal(window.focus.type, "R");
+  assert.equal(window.focus.attempt, 2);
   assert.equal(window.session.history_size, 3);
-  const redone = window.cards.find((card) => card.uid === recognizeUid);
-  assert.equal(redone.type, "R");
+  let redone = window.cards.find((card) => card.uid === recognizeUid);
+  assert.equal(redone.result, "correct");
+  assert.equal(
+    window.cards.find(
+      (card) => card.list === "queue" && card.position === 0,
+    ).type,
+    "C",
+  );
+
+  const second = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/check`,
+    { method: "POST", body },
+  );
+  assert.equal(second.status, 200);
+  assert.equal(second.document.feedback.kind, "recognize");
+  assert.equal(second.document.feedback.result.correct, false);
+  window = second.document.window;
+  assert.equal(window.focus.uid, recognizeUid);
+  assert.equal(window.focus.attempt, 1);
+  assert.equal(window.session.history_size, 3);
+  redone = window.cards.find((card) => card.uid === recognizeUid);
   assert.equal(redone.result, "wrong");
   assert.equal(
     window.cards.find(

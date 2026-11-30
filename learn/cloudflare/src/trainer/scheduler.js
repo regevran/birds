@@ -5,10 +5,12 @@
  *   queue    materialised unseen cards; queue[0] is the current card
  *   history  completed cards in timeline order
  *
- * A live answer consumes queue[0] into history. A correct redo of a history
- * card records only; a wrong redo truncates the timeline after that card and
- * pours every invalidated card back into pending. There is no passing or
- * review-level state: a bird may appear again in a later session.
+ * A live answer consumes queue[0] into history. Redos follow the same two
+ * attempts as live cards: the first wrong is recorded by the caller as a
+ * pending retry on the session, and only the second wrong truncates the
+ * timeline after that card and pours every invalidated card back into pending.
+ * There is no passing or review-level state: a bird may appear again in a
+ * later session.
  *
  * This module owns the transition rules. It mutates the session and profile
  * documents, like a small in-memory state machine; the Worker loads them from
@@ -240,8 +242,6 @@ function chainSpecs(bird) {
 function cardSpec(card) {
   return {
     type: card.type,
-    attempt: card.attempt,
-    retry: card.retry,
     hint_level: card.hint_level,
   };
 }
@@ -251,7 +251,6 @@ function buildCards(session, profile, group, { uid = newCardUid } = {}) {
     uid: uid(),
     species_id: group.species_id,
     type: spec.type,
-    attempt: spec.attempt ?? 1,
     seed: cardSeed(
       session.seed,
       profile.global_counter,
@@ -260,7 +259,6 @@ function buildCards(session, profile, group, { uid = newCardUid } = {}) {
       index,
     ),
     hint_level: spec.hint_level ?? 0,
-    retry: Boolean(spec.retry),
     revealed: false,
   }));
 }
@@ -373,8 +371,6 @@ function hardFailChain(card, uid = newCardUid) {
     ...card,
     uid: uid(),
     type: fallback,
-    attempt: 1,
-    retry: false,
     revealed: false,
     seed: hashSeed(`${card.seed}:${fallback}`) % 1_000_000_000,
   };
@@ -438,6 +434,7 @@ export function createSession(
     queue: [],
     history: [],
     session_card_count: 0,
+    pending_retry_uid: null,
     paused_review: null,
   };
   initialFill(catalog, profile, session, { uid });
@@ -475,8 +472,6 @@ export function consume(
     const failed = {
       ...card,
       uid: uid ? uid() : newCardUid(),
-      attempt: 1,
-      retry: false,
       revealed: false,
       seed: hashSeed(`${card.seed}:failed`) % 1_000_000_000,
     };
@@ -498,17 +493,6 @@ export function consume(
   session.updated_at = stamp;
   profile.updated_at = stamp;
   return { card };
-}
-
-export function markRetry(session, { now = () => new Date() } = {}) {
-  const card = currentCard(session);
-  if (!card) {
-    throw new SchedulerError("no_current_card", "the queue is empty");
-  }
-  card.attempt = 2;
-  card.retry = true;
-  session.updated_at = nowIso(now);
-  return card;
 }
 
 export function assertCurrent(session, cardUid) {
@@ -541,9 +525,10 @@ export function classifyCard(session, cardUid) {
   return { kind: "missing" };
 }
 
-/* Redo a completed card. Only a wrong answer changes the plan: it truncates
- * the timeline after the card, pours the invalidated cards back into pending,
- * and applies the usual failure retry. Everything else records only. */
+/* Redo a completed card. Only a wrong final answer changes the plan: it
+ * truncates the timeline after the card, pours the invalidated cards back into
+ * pending, and applies the usual failure retry. Everything else records only.
+ * The caller handles the first wrong retry and does not call redo for it. */
 export function redo(
   catalog,
   profile,
@@ -626,8 +611,6 @@ export function redo(
   const failed = {
     ...redone.card,
     uid: uid ? uid() : newCardUid(),
-    attempt: 1,
-    retry: false,
     revealed: false,
     seed: hashSeed(`${redone.card.seed}:failed`) % 1_000_000_000,
   };
@@ -701,15 +684,14 @@ function windowCard(catalog, item) {
   };
 }
 
-function windowFocus(catalog, item) {
+function windowFocus(catalog, session, item) {
   const card = item.card;
   return {
     list: item.list,
     position: item.position,
     uid: card.uid,
     type: card.type,
-    attempt: card.attempt,
-    retry: card.retry,
+    attempt: session.pending_retry_uid === card.uid ? 2 : 1,
     revealed: card.revealed,
     hebrew: catalog.bird(card.species_id).hebrew,
     card: cardFor(catalog, card),
@@ -739,7 +721,7 @@ export function windowView(catalog, profile, session, cardUid = null) {
   const end = Math.min(timeline.length, focusIndex + WINDOW_SIDE + 1);
   return {
     session: sessionMeta(profile, session),
-    focus: windowFocus(catalog, timeline[focusIndex]),
+    focus: windowFocus(catalog, session, timeline[focusIndex]),
     cards: timeline
       .slice(start, end)
       .map((item) => windowCard(catalog, item)),

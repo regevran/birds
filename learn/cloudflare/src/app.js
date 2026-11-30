@@ -21,7 +21,6 @@ import {
   completionPercent,
   createProfile,
   createSession,
-  markRetry,
   redo,
   windowView,
 } from "./trainer/scheduler.js";
@@ -610,14 +609,17 @@ async function submitAnswer(env, identity, sessionId, request) {
   const card = position.card;
   const view = cardFor(catalog, card);
   const action = String(body.action ?? "");
+  const attempt =
+    session.document.pending_retry_uid === cardUid ? 2 : 1;
+  // Any check replaces the previous active card. A retry puts it back below.
+  session.document.pending_retry_uid = null;
 
   let feedback = null;
 
   if (position.kind === "history") {
-    let result;
     if (card.type === "L") {
       requireAction(action, "advance");
-      result = "advance";
+      redo(catalog, profile.document, session.document, cardUid, "advance");
     } else {
       requireAction(action, "answer");
       const graded = gradeAnswer(
@@ -626,13 +628,22 @@ async function submitAnswer(env, identity, sessionId, request) {
         card.type,
         view,
         body,
-        Math.max(2, card.attempt),
+        attempt,
       );
       feedback = graded.feedback;
-      // Only "wrong" invalidates; the rest are recorded by redo().
-      result = graded.outcome;
+      if (graded.outcome === "retry") {
+        session.document.pending_retry_uid = cardUid;
+      } else {
+        // Only "wrong" invalidates; the rest are recorded by redo().
+        redo(
+          catalog,
+          profile.document,
+          session.document,
+          cardUid,
+          graded.outcome,
+        );
+      }
     }
-    redo(catalog, profile.document, session.document, cardUid, result);
   } else if (card.type === "L") {
     requireAction(action, "advance");
     consume(catalog, profile.document, session.document, "advance");
@@ -644,7 +655,7 @@ async function submitAnswer(env, identity, sessionId, request) {
       card.type,
       view,
       body,
-      card.attempt,
+      attempt,
     );
     feedback = graded.feedback;
     if (graded.outcome === "correct") {
@@ -652,7 +663,7 @@ async function submitAnswer(env, identity, sessionId, request) {
     } else if (graded.outcome === "near_miss") {
       consume(catalog, profile.document, session.document, "near_miss");
     } else if (graded.outcome === "retry") {
-      markRetry(session.document);
+      session.document.pending_retry_uid = cardUid;
     } else if (graded.outcome === "wrong") {
       consume(catalog, profile.document, session.document, "wrong");
     } else if (graded.outcome === "graded") {
@@ -666,6 +677,7 @@ async function submitAnswer(env, identity, sessionId, request) {
     }
   }
 
+  session.document.updated_at = new Date().toISOString();
   profile.document.updated_at = new Date().toISOString();
   await writeJsonObject(
     env.PROGRESS,

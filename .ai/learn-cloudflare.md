@@ -1,6 +1,6 @@
 # Progress Worker
 
-Status: implemented locally; 105 Node tests. The deployed Worker is old: it
+Status: implemented locally; 107 Node tests. The deployed Worker is old: it
 predates the v2 `users.json` and the tests-scope removal. Do not upload the new
 `users.json` until a v2 Worker is deployed. The Worker provides `/fs` (scoped
 files) and `/app` (trainer). The browser uses the window API; the Python CLI
@@ -46,8 +46,11 @@ images only. Images are not committed; the source is pinned in
 
 `session.json`: identity, `skill`, `status`, `filter` (families, orders,
 genera, statuses, search), `created_from`, settings, seed, initial pool,
-`pending` (ordered per-bird groups), `queue` (unseen; `queue[0]` is current)
-and `history` (`{card, result, at}`). Schema v2 only; no migration.
+`pending` (ordered per-bird groups), `queue` (unseen; `queue[0]` is current),
+`history` (`{card, result, at}`) and `pending_retry_uid` (the one card whose
+first attempt was just missed, or `null`). Cards do not store attempts.
+Schema v2 only; no migration; older documents without the field behave as
+`null`.
 
 ## Navigation
 
@@ -83,7 +86,7 @@ write is `412`; the client reloads.
 - Browser: `learn/web`, same `/app`; L, search, session creation and drawer,
   Worker-owned window timeline, redo, the designed L/E/R faces and thin C/F
   forms.
-- Node tests: `learn-worker-test` (105) with an in-memory R2 binding. Python:
+- Node tests: `learn-worker-test` (107) with an in-memory R2 binding. Python:
   99 tests; live Worker tests use local `wrangler dev` and skip without
   `BIRDS_TEST_*`.
 
@@ -96,7 +99,9 @@ write is `412`; the client reloads.
 4. Provision, then upload the v2 `users.json` (`learn-worker-users-deploy`).
 
 The static client will be linked from the portfolio; no custom domain is
-needed.
+needed. All development sessions, local and remote, were wiped on 2026-11-30;
+`default` is recreated lazily. The deployed Worker is still the old build, so
+do not practise remotely until the new Worker is deployed.
 
 ## Deferred
 

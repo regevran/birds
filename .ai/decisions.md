@@ -31,8 +31,10 @@ in the canonical files; superseded drafts are in git history.
   client selects one locally. `default` always exists, has no filters and is
   protected. Documents and scheduling: `learn-reference.md`; Worker state and
   storage: `learn-cloudflare.md`.
-- History is linear. A correct redo records only; a wrong redo truncates the
-  future, pours cards back and re-applies the retry.
+- History is linear. A correct redo records only; a wrong redo follows the
+  same two attempts as a live card, and only the second wrong truncates the
+  future, pours cards back and re-applies the retry. Attempt state is one
+  session-owned `pending_retry_uid`; the client only displays it.
 - Navigation is Worker-owned: the client holds only the last window, not a
   cursor. Details: `learn/WORKER-API.md`, `learn-cloudflare.md`.
 - No passing/mastery table and no review levels. A correct F completes a

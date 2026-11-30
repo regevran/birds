@@ -85,11 +85,13 @@ mocks in `learn/design/`. Type colours are provisional.
   Next; a correct redo of a completed E records only and leaves the future
   unchanged.
 - R shows the Hebrew name as the 46 px prompt, English as the 16 px aid, and
-  five numbered Latin options. Check is disabled until one is selected and
-  carries the attempt (`Check (1/2)`, then `Check (2/2)`). The first wrong
-  marks the chosen option and keeps the correct one hidden; the second wrong
-  or a correct answer marks the correct option and replaces Check with Next.
-  A reserved bilingual hint line keeps the height fixed across states.
+  five Latin options. Check is disabled until one is selected and carries the
+  attempt (`Check (1/2)`, then `Check (2/2)`). The attempt is Worker-owned:
+  any visited card starts at 1/2, and only the first wrong makes it 2/2. The
+  first wrong marks the chosen option and keeps the correct one hidden; the
+  second wrong or a correct answer marks the correct option and replaces Check
+  with Next. A reserved bilingual hint line keeps the height fixed across
+  states.
 - F is מבחן / Test.
 - Illustration on the right on every card, F included, in one fixed 285×300
   plate. Source stickers have different aspect ratios (the build keeps the
@@ -119,7 +121,8 @@ mocks in `learn/design/`. Type colours are provisional.
 - Completion slides the row one place under the centre; 300 ms; reduced-motion
   jumps. The main card follows the focus.
 - A history card is redoable. A correct/advance redo leaves the future; a wrong
-  redo resets the cards after it.
+  redo follows two attempts: the first retries in place, the second resets the
+  cards after it.
 
 ## Progress
 

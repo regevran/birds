@@ -659,9 +659,6 @@ def _session_view(card=None, *, status="active", count=0, queue=5):
             else {
                 "uid": "c1",
                 "type": card["card_type"],
-                "attempt": 1,
-                "retry": False,
-                "revealed": False,
                 "card": card,
             }
         ),

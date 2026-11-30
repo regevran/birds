@@ -11,9 +11,10 @@
 ## Worker
 
 [x] Deploy the progress Worker - [details](.ai/learn-cloudflare.md)
-[ ] Deploy the v2 Worker, then wipe its leftover remote sessions and upload the v2 `users.json` with `learn-worker-users-deploy` (needs a remote login)
+[ ] Deploy the v2 Worker and upload the v2 `users.json` with `learn-worker-users-deploy` (needs a remote login; remote sessions were wiped on 2026-11-30)
 [ ] Card views: add the fixed-head fields to C/F and English part glosses for C (E and R now carry them)
 [x] Remove the stateless card API (`/app/cards*`) and the CLI per-card commands and card runs
+[x] Worker-owned attempt mechanics: one session `pending_retry_uid`, fresh history retries, no client-sent attempt
 
 ## CLI
 

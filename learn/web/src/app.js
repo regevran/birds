@@ -478,7 +478,7 @@ function renderRecognizeCard(element, current) {
   const retry = feedback?.kind === "retry";
   const final = feedback && !retry;
   const checkable = current.list === "history" || isLive(current);
-  const attempt = current.list === "history" ? 2 : current.attempt ?? 1;
+  const attempt = current.attempt ?? 1;
   const chosenId =
     feedback?.kind === "recognize"
       ? feedback.result.chosen?.species_id

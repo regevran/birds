@@ -14,7 +14,6 @@ import {
   createSession,
   currentCard,
   formatCreatedFrom,
-  markRetry,
   matchesFilter,
   redo,
   refill,
@@ -372,7 +371,7 @@ test("R second wrong inserts the L fallback chain", () => {
   const fallback = session.queue.find(
     (card) => card.uid !== "c_other" && card.type === "L",
   );
-  assert.equal(fallback.attempt, 1);
+  assert.equal(Object.hasOwn(fallback, "attempt"), false);
 });
 
 test("C near miss moves the card and its chain forward", () => {
@@ -423,17 +422,19 @@ test("F second wrong inserts C before F", () => {
   );
 });
 
-test("a retry marks the current card without consuming it", () => {
+test("a window derives the attempt from the session's pending retry", () => {
   const { profile: owner, session } = sessionFor(
     "acrocephalus-agricola",
   );
-  isolate(session, ["R", "C", "F"]);
-  const card = markRetry(session);
-  assert.equal(card.attempt, 2);
-  assert.equal(card.retry, true);
+  const card = currentCard(session);
+  assert.equal(windowView(catalog, owner, session).focus.attempt, 1);
+
+  session.pending_retry_uid = card.uid;
+  const view = windowView(catalog, owner, session);
+  assert.equal(view.focus.attempt, 2);
+  assert.equal(Object.hasOwn(view.focus, "retry"), false);
   assert.equal(owner.global_counter, 0);
   assert.equal(session.session_card_count, 0);
-  assert.equal(currentCard(session).uid, card.uid);
 });
 
 test("stale card ids are rejected", () => {

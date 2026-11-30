@@ -67,7 +67,7 @@ Workflows: `cmake --workflow --preset data|book`; help:
 ## Status (2026-11-26)
 
 - **Book:** builds and installs; specification in `book-reference.md`.
-- **Worker:** implemented locally; 105 Node tests. The deployed Worker
+- **Worker:** implemented locally; 107 Node tests. The deployed Worker
   predates the v2 `users.json` and must be redeployed before the v2 accounts
   file is uploaded.
 - **Python CLI:** 99 tests (3 live Worker tests skip unless configured). It
