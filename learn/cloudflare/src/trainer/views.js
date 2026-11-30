@@ -240,8 +240,13 @@ function recognizeView(catalog, bird, seed) {
   return {
     card_type: "R",
     species_id: bird.species_id,
-    family: bird.family,
+    english: bird.english,
     hebrew: bird.hebrew,
+    family: bird.family,
+    family_he: bird.family_he,
+    order: bird.order,
+    status: bird.status,
+    status_categories: bird.status_categories,
     options: shuffle(options, next),
   };
 }

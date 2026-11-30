@@ -78,7 +78,7 @@ write is `412`; the client reloads.
   credentials `~/.birds_trainer.json`; selected session
   `~/.birds_trainer_state.json`. It still targets the removed session routes.
 - Browser: `learn/web`, same `/app`; L, search, session creation and drawer,
-  Worker-owned window timeline, redo, the designed L/E faces and thin R/C/F
+  Worker-owned window timeline, redo, the designed L/E/R faces and thin C/F
   forms.
 - Node tests: `learn-worker-test` (112) with an in-memory R2 binding. Python:
   117 tests; live Worker tests use local `wrangler dev` and skip without

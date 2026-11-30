@@ -57,10 +57,10 @@ in the canonical files; superseded drafts are in git history.
   pinned CC BY 4.0 source, resized to 512 px WebP and served by a public
   Worker route. The footer carries one linked credit line.
 - Scope: the browser has L, search, session creation and the session drawer,
-  the Worker-owned window timeline, redo, the designed L/E faces and thin R/C/F
-  forms; E/R/C/F face design is complete, implementation and card runs remain.
-  The Python CLI targets the removed session routes and is intentionally
-  broken until a later pass.
+  the Worker-owned window timeline, redo, the designed L/E/R faces and thin C/F
+  forms; E/R/C/F face design is complete, C/F implementation and card runs
+  remain. The Python CLI targets the removed session routes and is
+  intentionally broken until a later pass.
 - Card faces are bilingual (Hebrew-major, English-minor), share the L/E
   identity block and the R/C/F prompt block, and keep a fixed frame and
   illustration plate; F is מבחן / Test. The card foot mirrors the timeline

@@ -968,7 +968,7 @@ Card payload shapes:
 |---|---|
 | L | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `parts[]`, `bridge[]`, `whole_names[]` |
 | E | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `rows[]`; each row has `element_id`, `latin_forms[]`, `theme`, `options[]`, `option_glosses[]` (English, aligned with `options`) |
-| R | `species_id`, `family`, `hebrew`, `options[]`; each option has `latin`, `species_id` |
+| R | `species_id`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `options[]`; each option has `latin`, `species_id` |
 | C | `species_id`, `family`, `hebrew`, `genus_parts[]`, `epithet_parts[]`; each part has `hebrew`, `first_letter`, `length` |
 | F | `species_id`, `family`, `hebrew` |
 

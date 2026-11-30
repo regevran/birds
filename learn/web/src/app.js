@@ -34,6 +34,8 @@ const state = {
   searchRequest: 0,
   elementsChoices: {},
   elementsChoiceUid: null,
+  rChoice: null,
+  rChoiceUid: null,
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -219,6 +221,11 @@ function renderCard(current) {
   if (type === "E") {
     element.className = "card ecard";
     renderElementsCard(element, current);
+    return;
+  }
+  if (type === "R") {
+    element.className = "card rcard";
+    renderRecognizeCard(element, current);
     return;
   }
   if (type !== "L") {
@@ -458,7 +465,155 @@ async function submitElements() {
   }
 }
 
-/* Thin functional faces for R/C/F. They carry content and submit the real
+/* R card: Hebrew/English prompt, five Latin options. The Worker returns the
+ * checked card as the window focus, so the first wrong stays in place with its
+ * attempt label and a bilingual hint. */
+function renderRecognizeCard(element, current) {
+  if (state.rChoiceUid !== current.uid) {
+    state.rChoiceUid = current.uid;
+    state.rChoice = null;
+  }
+  const view = current.card;
+  const feedback = feedbackFor(current.uid);
+  const retry = feedback?.kind === "retry";
+  const final = feedback && !retry;
+  const checkable = current.list === "history" || isLive(current);
+  const attempt = current.list === "history" ? 2 : current.attempt ?? 1;
+  const chosenId =
+    feedback?.kind === "recognize"
+      ? feedback.result.chosen?.species_id
+      : null;
+  const correctId = final
+    ? feedback.result.correct
+      ? chosenId
+      : view.species_id
+    : null;
+  const options = (view.options ?? [])
+    .map((option) => {
+      const classes = ["r-option"];
+      if (retry && option.latin === feedback.chosen) {
+        classes.push("is-wrong");
+      }
+      if (!final && option.species_id === state.rChoice) {
+        classes.push("is-selected");
+      }
+      if (final && option.species_id === correctId) {
+        classes.push("is-correct");
+      }
+      if (
+        final &&
+        option.species_id === chosenId &&
+        option.species_id !== correctId
+      ) {
+        classes.push("is-wrong");
+      }
+      return (
+        `<button class="${classes.join(" ")}" type="button" ` +
+        `data-species="${escapeHtml(option.species_id)}" ` +
+        `${final || !checkable ? "disabled" : ""}>` +
+        `<span class="r-latin ltr">${escapeHtml(option.latin)}</span></button>`
+      );
+    })
+    .join("");
+  const hint = retry
+    ? `<span class="he">לא בדיוק — נסו שוב.</span><span class="sep">·</span><span class="ltr">Not quite — choose again.</span>`
+    : final
+      ? feedback.result.correct
+        ? `<span class="he">נכון</span><span class="sep">·</span><span class="ltr">Correct</span>`
+        : `<span class="he">התשובה הנכונה מסומנת.</span><span class="sep">·</span><span class="ltr">Correct answer highlighted.</span>`
+      : "";
+  const hintClass = final ? "r-hint is-answer" : "r-hint";
+  element.innerHTML = `
+    <div class="card-head">
+      <div class="title-he-wrap"><span class="type-mark"></span><span class="card-title-he he">זיהוי</span></div>
+      <span class="card-title-en">Recognize</span>
+    </div>
+    <div class="family-row">
+      <span class="fam-he he">${escapeHtml(view.family_he ?? "")}</span>
+      <span class="factline">${escapeHtml(factline(view))}</span>
+      <span class="fam-en ltr">${escapeHtml(view.family ?? "")}</span>
+    </div>
+    <div class="card-main-r">
+      <figure class="sticker">
+        <div class="plate">${illustration(view.species_id, view.english ?? view.hebrew)}</div>
+      </figure>
+      <div class="content">
+        <div class="r-prompt">
+          <span class="r-hebrew he">${escapeHtml(view.hebrew ?? current.hebrew ?? "")}</span>
+          <span class="r-english ltr">${escapeHtml(view.english ?? "")}</span>
+        </div>
+        <div class="ecard-instruction">
+          <span class="he">בחרו את השם הלטיני</span>
+          <span class="sep">·</span>
+          <span class="ltr">Choose the Latin name</span>
+        </div>
+        <div class="r-options">${options}</div>
+        <div class="${hintClass}">${hint}</div>
+      </div>
+    </div>
+    <div class="card-foot">
+      ${
+        final
+          ? `<button class="next" id="r-next" type="button" ${canNext() ? "" : "disabled"}>Next <span class="arrow">→</span></button>`
+          : `<button class="next" id="r-check" type="button" ${state.rChoice && checkable ? "" : "disabled"}>Check <span class="r-attempt">(${attempt}/2)</span></button>`
+      }
+      <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
+        <span class="arrow">←</span> Previous
+      </button>
+    </div>`;
+  if (final) {
+    $("#r-next").addEventListener("click", () => advanceFocus(1));
+  } else {
+    for (const button of element.querySelectorAll(".r-option")) {
+      button.addEventListener("click", () =>
+        selectRecognizeOption(button, element),
+      );
+    }
+    $("#r-check").addEventListener("click", submitRecognize);
+  }
+  $("#prev").addEventListener("click", () => advanceFocus(-1));
+}
+
+function selectRecognizeOption(button, element) {
+  state.rChoice = button.dataset.species;
+  for (const other of element.querySelectorAll(".r-option")) {
+    const selected = other === button;
+    other.classList.toggle("is-selected", selected);
+  }
+  const check = $("#r-check");
+  if (check) {
+    check.disabled = !state.rChoice;
+  }
+}
+
+async function submitRecognize() {
+  const current = focusEntry();
+  if (!current || current.type !== "R") {
+    return;
+  }
+  if (!state.rChoice) {
+    showStatus("Choose an answer.");
+    return;
+  }
+  clearStatus();
+  try {
+    const result = await api(sessionPath("check"), {
+      method: "POST",
+      body: {
+        card_uid: current.uid,
+        action: "answer",
+        choice: state.rChoice,
+      },
+    });
+    setWindow(result.window, {
+      feedback: { uid: current.uid, feedback: result.feedback },
+    });
+  } catch (error) {
+    showStatus(error.message);
+  }
+}
+
+/* Thin functional faces for C/F. They carry content and submit the real
  * Worker answer shapes; visual design follows later. */
 function faceTitle(type) {
   return `<h2>${escapeHtml(CARD_NAMES[type] ?? type)}</h2>`;
@@ -489,11 +644,6 @@ function faceMessage(feedback) {
   if (feedback.kind === "retry") {
     return feedback.message;
   }
-  if (feedback.kind === "recognize") {
-    return feedback.result.correct
-      ? "Correct"
-      : `Wrong — accepted: ${feedback.result.accepted.join(", ")}`;
-  }
   if (feedback.kind === "latin") {
     if (feedback.result.outcome === "correct") {
       return "Correct";
@@ -506,25 +656,7 @@ function faceMessage(feedback) {
 
 function renderFace(element, type, view) {
   let form = "";
-  if (type === "R") {
-    form = `
-      <p class="he">${escapeHtml(view.hebrew ?? "")}</p>
-      <p>${escapeHtml(view.family ?? "")}</p>
-      <form id="face-form">
-        ${view.options
-          .map(
-            (option) => `
-          <div>
-            <label>
-              <input type="radio" name="choice" value="${escapeHtml(option.species_id)}">
-              <span class="ltr">${escapeHtml(option.latin)}</span>
-            </label>
-          </div>`,
-          )
-          .join("")}
-        <p><button type="submit">Check</button></p>
-      </form>`;
-  } else if (type === "C") {
+  if (type === "C") {
     form = `
       <p class="he">${escapeHtml(view.hebrew ?? "")}</p>
       <p>Genus: ${hintList(view.genus_parts)}</p>
@@ -557,21 +689,12 @@ async function submitFace(event) {
   }
   const form = event.currentTarget;
   const body = { card_uid: current.uid, action: "answer" };
-  if (current.type === "R") {
-    const choice = form.querySelector('input[name="choice"]:checked');
-    if (!choice) {
-      showStatus("Choose an answer.");
-      return;
-    }
-    body.choice = choice.value;
-  } else {
-    const response = form.elements.namedItem("response").value.trim();
-    if (!response) {
-      showStatus("Type the Latin name.");
-      return;
-    }
-    body.response = response;
+  const response = form.elements.namedItem("response").value.trim();
+  if (!response) {
+    showStatus("Type the Latin name.");
+    return;
   }
+  body.response = response;
 
   clearStatus();
   try {
@@ -593,6 +716,8 @@ function setWindow(window, { feedback = null, shift = 0 } = {}) {
   state.feedback = feedback;
   state.elementsChoices = {};
   state.elementsChoiceUid = null;
+  state.rChoice = null;
+  state.rChoiceUid = null;
   renderSession({ shift });
 }
 
@@ -1464,6 +1589,8 @@ async function loadSession() {
   state.feedback = null;
   state.elementsChoices = {};
   state.elementsChoiceUid = null;
+  state.rChoice = null;
+  state.rChoiceUid = null;
   state.window = await api(sessionPath());
   renderSession();
 }

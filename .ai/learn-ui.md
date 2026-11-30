@@ -1,10 +1,10 @@
 # Browser UI
 
-Status (2026-11-29): implemented — shell, L and E cards, search results and
-panel, Worker-owned window navigation over completed/current cards, thin R/C/F
+Status (2026-11-29): implemented — shell, L/E/R cards, search results and
+panel, Worker-owned window navigation over completed/current cards, thin C/F
 forms, session creation from the search, session drawer
 (switch/rename/delete). E/R/C/F face design is complete in `learn/design/`;
-R/C/F implementation is pending, along with card runs, settings, help and
+C/F implementation is pending, along with card runs, settings, help and
 reader. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
@@ -61,9 +61,11 @@ mocks in `learn/design/`. Type colours are provisional.
   the inline end. Previous and the timeline back arrow both move back one
   card. On L, Next checks the live card and immediately moves to the next
   card; while reviewing a completed L, Next only moves. On E, Check submits
-  and the score stays on the card until Next. The timeline's forward arrow is
-  pure navigation and is disabled at the live card; only the card's primary
-  action checks the live card.
+  and the score stays on the card until Next. On R, Check submits the selected
+  option; the first wrong keeps the card for the retry, and the final wrong or
+  correct state shows Next. The timeline's forward arrow is pure navigation
+  and is disabled at the live card; only the card's primary action checks the
+  live card.
 - C and F reserve three answer rows with the input in the middle row. A first
   wrong moves up, the second turns the input row into a wrong line and puts
   the correct answer below; a near miss stays in the input row with the
@@ -82,6 +84,12 @@ mocks in `learn/design/`. Type colours are provisional.
   window centred on the checked E, so the feedback stays on the card until
   Next; a correct redo of a completed E records only and leaves the future
   unchanged.
+- R shows the Hebrew name as the 46 px prompt, English as the 16 px aid, and
+  five numbered Latin options. Check is disabled until one is selected and
+  carries the attempt (`Check (1/2)`, then `Check (2/2)`). The first wrong
+  marks the chosen option and keeps the correct one hidden; the second wrong
+  or a correct answer marks the correct option and replaces Check with Next.
+  A reserved bilingual hint line keeps the height fixed across states.
 - F is מבחן / Test.
 - Illustration on the right on every card, F included, in one fixed 285×300
   plate. Source stickers have different aspect ratios (the build keeps the
@@ -153,5 +161,5 @@ after reload or tab close.
 
 ## Open
 
-- E/R/C/F faces; card runs from search results; create-or-switch; settings and
+- C/F faces; card runs from search results; create-or-switch; settings and
   help; error surfaces; reader; manual list building; live search vs Enter.

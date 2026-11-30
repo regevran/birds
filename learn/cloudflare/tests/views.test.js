@@ -80,6 +80,11 @@ test("E view shows a repeated element form once", () => {
 test("R view uses taxonomic distractors and is seeded", () => {
   const recognize = view("acrocephalus-agricola", "R");
   assert.equal(recognize.hebrew, "קנית אורז");
+  assert.equal(recognize.english, "Paddyfield warbler");
+  assert.equal(recognize.family_he, "קניתיים");
+  assert.equal(recognize.order, "Passeriformes");
+  assert.equal(recognize.status, "A");
+  assert.deepEqual(recognize.status_categories, ["accidental"]);
   assert.equal(recognize.options.length, 5);
   const latins = recognize.options.map((option) => option.latin);
   assert.equal(latins.length, new Set(latins).size);
