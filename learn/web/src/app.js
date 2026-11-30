@@ -36,6 +36,10 @@ const state = {
   elementsChoiceUid: null,
   rChoice: null,
   rChoiceUid: null,
+  cUid: null,
+  cLetters: {},
+  cCaret: 0,
+  cFirstAttempt: null,
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -228,9 +232,14 @@ function renderCard(current) {
     renderRecognizeCard(element, current);
     return;
   }
+  if (type === "C") {
+    element.className = "card ccard";
+    renderConstructCard(element, current);
+    return;
+  }
   if (type !== "L") {
     element.className = "card";
-    renderFace(element, type, current.card);
+    renderFace(element, type, current);
     return;
   }
 
@@ -349,12 +358,20 @@ function elementsAllChosen(rows) {
 }
 
 function renderElementsCard(element, current) {
+  const view = current.card;
+  const rows = view.rows ?? [];
   if (state.elementsChoiceUid !== current.uid) {
     state.elementsChoiceUid = current.uid;
     state.elementsChoices = {};
+    if (current.draft && typeof current.draft === "object") {
+      for (const row of rows) {
+        const chosen = current.draft[row.element_id];
+        if (row.options.includes(chosen)) {
+          state.elementsChoices[row.element_id] = chosen;
+        }
+      }
+    }
   }
-  const view = current.card;
-  const rows = view.rows ?? [];
   const feedback = feedbackFor(current.uid);
   const checkable = current.list === "history" || isLive(current);
   const allChosen = elementsAllChosen(rows);
@@ -469,11 +486,19 @@ async function submitElements() {
  * checked card as the window focus, so the first wrong stays in place with its
  * attempt label and a bilingual hint. */
 function renderRecognizeCard(element, current) {
+  const view = current.card;
   if (state.rChoiceUid !== current.uid) {
     state.rChoiceUid = current.uid;
     state.rChoice = null;
+    if (
+      typeof current.draft === "string" &&
+      (view.options ?? []).some(
+        (option) => option.species_id === current.draft,
+      )
+    ) {
+      state.rChoice = current.draft;
+    }
   }
-  const view = current.card;
   const feedback = feedbackFor(current.uid);
   const retry = feedback?.kind === "retry";
   const final = feedback && !retry;
@@ -613,25 +638,491 @@ async function submitRecognize() {
   }
 }
 
-/* Thin functional faces for C/F. They carry content and submit the real
- * Worker answer shapes; visual design follows later. */
+/* C card: the scaffold is the input. The Worker owns grading and the retry
+ * attempt; the browser only keeps the current letters and the first wrong
+ * line for presentation. */
+function constructLayout(view) {
+  const words = [view.genus_parts ?? [], view.epithet_parts ?? []].map(
+    (parts) =>
+      (parts ?? []).map((part) => ({
+        ...part,
+        length: Math.max(0, Number(part.length) || 0),
+      })),
+  );
+  let index = 0;
+  const flat = [];
+  const lines = words.map((parts) =>
+    parts.map((part) => {
+      const slots = [];
+      for (let slotIndex = 0; slotIndex < part.length; slotIndex += 1) {
+        const slot = {
+          index,
+          hint: slotIndex === 0,
+          hintLetter: slotIndex === 0 ? String(part.first_letter ?? "") : "",
+        };
+        slots.push(slot);
+        flat.push(slot);
+        index += 1;
+      }
+      return { part, slots };
+    }),
+  );
+  return { words: lines, flat, slotWidth: 20 };
+}
+
+function constructWordWidth(parts, slotWidth) {
+  return (
+    parts.reduce((total, { part }) => {
+      const letters = Math.max(1, part.length);
+      return total + letters * slotWidth + Math.max(0, letters - 1);
+    }, 0) +
+    24 * Math.max(0, parts.length - 1)
+  );
+}
+
+/* Keep the full scaffold inside the content column at narrower desktop
+ * widths. Normal names keep the design's 20px slots; long names shrink a
+ * little rather than pushing the line under the illustration. */
+function constructSlotWidth(layout, available) {
+  if (!(available > 0)) {
+    return 20;
+  }
+  for (let slotWidth = 20; slotWidth > 12; slotWidth -= 1) {
+    const width =
+      constructWordWidth(layout.words[0], slotWidth) +
+      constructWordWidth(layout.words[1], slotWidth) +
+      44 +
+      22;
+    if (width <= available) {
+      return slotWidth;
+    }
+  }
+  return 12;
+}
+
+function constructValues(layout, text) {
+  const chunks = String(text ?? "").trim()
+    ? String(text).trim().split(/\s+/)
+    : [];
+  const values = [];
+  layout.words.forEach((parts, wordIndex) => {
+    const letters = Array.from(
+      String(chunks[wordIndex] ?? "").replace(/\s+/g, ""),
+    );
+    let offset = 0;
+    for (const { part } of parts) {
+      for (let slotIndex = 0; slotIndex < part.length; slotIndex += 1) {
+        values.push(letters[offset + slotIndex] ?? "");
+      }
+      offset += part.length;
+    }
+  });
+  return values;
+}
+
+function constructTypedValues(layout) {
+  return layout.flat.map((slot) =>
+    slot.hint ? slot.hintLetter : state.cLetters[slot.index] ?? "",
+  );
+}
+
+function constructComplete(layout) {
+  return layout.flat.every(
+    (slot) => slot.hint || Boolean(state.cLetters[slot.index]),
+  );
+}
+
+function constructAnswer(layout) {
+  return layout.words
+    .map((parts) =>
+      parts
+        .map(({ slots }) =>
+          slots
+            .map((slot) =>
+              slot.hint ? slot.hintLetter : state.cLetters[slot.index] ?? "",
+            )
+            .join(""),
+        )
+        .join(""),
+    )
+    .join(" ");
+}
+
+function constructPart(part, inner, slotWidth) {
+  const letters = Math.max(1, part.length);
+  const width = letters * slotWidth + Math.max(0, letters - 1);
+  return `<div class="c-part" style="width:${width}px">${inner}</div>`;
+}
+
+function constructClues(layout) {
+  return (
+    `<div class="c-clues">` +
+    layout.words
+      .map(
+        (parts) =>
+          `<div class="c-word">` +
+          parts
+            .map(({ part }) =>
+              constructPart(
+                part,
+                `<span class="c-clue-he he">${escapeHtml(part.hebrew ?? "")}</span>` +
+                  `<span class="c-clue-en ltr">${escapeHtml(part.english ?? "")}</span>`,
+                layout.slotWidth,
+              ),
+            )
+            .join("") +
+          `</div>`,
+      )
+      .join("") +
+    `</div>`
+  );
+}
+
+function constructLine(
+  layout,
+  values,
+  className,
+  { activeIndex = null, diff = null, diffSide = null } = {},
+) {
+  const words = layout.words
+    .map(
+      (parts) =>
+        `<div class="c-word">` +
+        parts
+          .map(({ part, slots }) =>
+            constructPart(
+              part,
+              `<span class="c-slots">` +
+                slots
+                  .map((slot) => {
+                    const value = slot.hint
+                      ? slot.hintLetter
+                      : values?.[slot.index] ?? "";
+                    const classes = [
+                      "c-slot",
+                      slot.hint ? "is-hint" : "is-user",
+                    ];
+                    if (!value) {
+                      classes.push("is-empty");
+                    }
+                    if (activeIndex !== null && slot.index === activeIndex) {
+                      classes.push("is-active");
+                    }
+                    if (diff && !slot.hint) {
+                      const differs =
+                        String(value).toLowerCase() !==
+                        String(diff[slot.index] ?? "").toLowerCase();
+                      if (differs) {
+                        classes.push(
+                          diffSide === "attempt" ? "is-wrong" : "is-correct",
+                        );
+                      }
+                    }
+                    return (
+                      `<span class="${classes.join(" ")}" ` +
+                      `data-index="${slot.index}">${escapeHtml(value)}</span>`
+                    );
+                  })
+                  .join("") +
+                `</span>`,
+              layout.slotWidth,
+            ),
+          )
+          .join("") +
+        `</div>`,
+    )
+    .join("");
+  return `<div class="c-line ${className}">${words}</div>`;
+}
+
+function constructEmptyLine(position) {
+  return `<div class="c-line c-line--${position}"></div>`;
+}
+
+let constructSubmitting = false;
+let constructResizeTimer = 0;
+
+function renderConstructCard(element, current) {
+  const isNewCard = state.cUid !== current.uid;
+  if (isNewCard) {
+    state.cUid = current.uid;
+    state.cLetters = {};
+    state.cCaret = 0;
+  }
+  const view = current.card;
+  const layout = constructLayout(view);
+  layout.slotWidth = constructSlotWidth(
+    layout,
+    element.clientWidth - 68 - 285 - 36,
+  );
+  const slotFont = Math.max(16, Math.round(layout.slotWidth * 1.3));
+  if (isNewCard && typeof current.draft === "string" && current.draft) {
+    const values = constructValues(layout, current.draft);
+    let restored = 0;
+    for (const slot of layout.flat) {
+      if (!slot.hint && values[slot.index]) {
+        state.cLetters[slot.index] = values[slot.index];
+        restored += 1;
+      }
+    }
+    if (restored > 0) {
+      const empty = layout.flat.find(
+        (slot) => !slot.hint && !state.cLetters[slot.index],
+      );
+      state.cCaret = empty ? empty.index : layout.flat.length;
+    }
+  }
+  state.cCaret = Math.max(0, Math.min(layout.flat.length, state.cCaret));
+  const feedback = feedbackFor(current.uid);
+  const retry = feedback?.kind === "retry";
+  const final = Boolean(feedback && !retry);
+  const result = feedback?.kind === "latin" ? feedback.result : null;
+  const expectedValues = result
+    ? constructValues(layout, result.expected)
+    : null;
+  const attemptValues = result
+    ? constructValues(layout, result.response)
+    : null;
+  const firstValues = state.cFirstAttempt
+    ? constructValues(layout, state.cFirstAttempt)
+    : null;
+  const typedValues = constructTypedValues(layout);
+  const complete = constructComplete(layout);
+  const checkable = current.list === "history" || isLive(current);
+  const active = checkable && !final;
+  const attempt = current.attempt ?? 1;
+
+  const topLine =
+    firstValues && (retry || final)
+      ? constructLine(layout, firstValues, "is-wrong c-line--top")
+      : constructEmptyLine("top");
+  let middleLine;
+  if (!feedback || retry) {
+    middleLine = constructLine(
+      layout,
+      typedValues,
+      active ? "is-active c-line--middle" : "c-line--middle",
+      { activeIndex: active ? state.cCaret : null },
+    );
+  } else if (result.outcome === "correct") {
+    middleLine = constructLine(
+      layout,
+      expectedValues,
+      "is-correct c-line--middle",
+    );
+  } else if (result.outcome === "near_miss") {
+    middleLine = constructLine(
+      layout,
+      attemptValues,
+      "is-near c-line--middle",
+      { diff: expectedValues, diffSide: "attempt" },
+    );
+  } else {
+    middleLine = constructLine(
+      layout,
+      attemptValues,
+      "is-wrong c-line--middle",
+    );
+  }
+  let bottomLine = constructEmptyLine("bottom");
+  if (result && (result.outcome === "near_miss" || result.outcome === "wrong")) {
+    bottomLine = constructLine(
+      layout,
+      expectedValues,
+      result.outcome === "near_miss"
+        ? "is-near-correct c-line--bottom"
+        : "is-correct c-line--bottom",
+      result.outcome === "near_miss"
+        ? { diff: attemptValues, diffSide: "expected" }
+        : {},
+    );
+  }
+
+  let status = "";
+  let statusClass = "c-status";
+  if (retry) {
+    status =
+      `<span class="he">לא בדיוק — נסו שוב.</span><span class="sep">·</span>` +
+      `<span class="ltr">Not quite — try again.</span>`;
+  } else if (result?.outcome === "correct") {
+    statusClass += " is-correct";
+    status = `<span class="he">נכון</span><span class="sep">·</span><span class="ltr">Correct</span>`;
+  } else if (result?.outcome === "near_miss") {
+    status =
+      `<span class="he">כמעט — האיות מוצג.</span><span class="sep">·</span>` +
+      `<span class="ltr">Almost — the spelling is shown.</span>`;
+  } else if (result) {
+    status =
+      `<span class="he">לא בדיוק — השם הנכון מוצג.</span><span class="sep">·</span>` +
+      `<span class="ltr">Not quite — the correct name is shown.</span>`;
+  }
+
+  element.innerHTML = `
+    <div class="card-head">
+      <div class="title-he-wrap"><span class="type-mark"></span><span class="card-title-he he">הרכבה</span></div>
+      <span class="card-title-en">Construct</span>
+    </div>
+    <div class="family-row">
+      <span class="fam-he he">${escapeHtml(view.family_he ?? "")}</span>
+      <span class="factline">${escapeHtml(factline(view))}</span>
+      <span class="fam-en ltr">${escapeHtml(view.family ?? "")}</span>
+    </div>
+    <div class="card-main-c">
+      <figure class="sticker">
+        <div class="plate">${illustration(view.species_id, view.english ?? view.hebrew)}</div>
+      </figure>
+      <div class="content">
+        <div class="c-prompt">
+          <span class="c-hebrew he">${escapeHtml(view.hebrew ?? current.hebrew ?? "")}</span>
+          <span class="c-english ltr">${escapeHtml(view.english ?? "")}</span>
+        </div>
+        <div class="ecard-instruction">
+          <span class="he">השלימו את השם הלטיני</span>
+          <span class="sep">·</span>
+          <span class="ltr">Complete the Latin name</span>
+        </div>
+        <div class="c-scaffold" tabindex="${active ? "0" : "-1"}" role="group" aria-label="Latin answer scaffold" style="--c-slot-w:${layout.slotWidth}px;--c-slot-font:${slotFont}px">
+          ${constructClues(layout)}
+          ${topLine}
+          ${middleLine}
+          ${bottomLine}
+        </div>
+        <div class="${statusClass}" aria-live="polite">${status}</div>
+      </div>
+    </div>
+    <div class="card-foot">
+      ${
+        final
+          ? `<button class="next" id="c-next" type="button" ${canNext() ? "" : "disabled"}>Next <span class="arrow">→</span></button>`
+          : `<button class="next" id="c-check" type="button" ${complete && checkable ? "" : "disabled"}>Check <span class="c-attempt">(${attempt}/2)</span></button>`
+      }
+      <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
+        <span class="arrow">←</span> Previous
+      </button>
+    </div>`;
+
+  if (final) {
+    $("#c-next").addEventListener("click", () => advanceFocus(1));
+  } else {
+    const scaffold = element.querySelector(".c-scaffold");
+    $("#c-check").addEventListener("click", submitConstruct);
+    scaffold.addEventListener("click", (event) => {
+      const slot = event.target.closest(".c-slot");
+      if (!slot) {
+        return;
+      }
+      state.cCaret = Number(slot.dataset.index);
+      renderConstructCard(element, current);
+    });
+    scaffold.addEventListener("keydown", (event) => {
+      if (!checkable) {
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        state.cCaret = Math.max(
+          0,
+          Math.min(
+            layout.flat.length,
+            state.cCaret + (event.key === "ArrowLeft" ? -1 : 1),
+          ),
+        );
+        renderConstructCard(element, current);
+        return;
+      }
+      if (event.key === "Backspace") {
+        event.preventDefault();
+        const previous = state.cCaret - 1;
+        if (previous >= 0) {
+          const slot = layout.flat[previous];
+          if (!slot.hint) {
+            delete state.cLetters[slot.index];
+          }
+          state.cCaret = previous;
+          renderConstructCard(element, current);
+        }
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        if (complete) {
+          submitConstruct();
+        }
+        return;
+      }
+      if (event.key.length !== 1) {
+        return;
+      }
+      event.preventDefault();
+      const slot = layout.flat[state.cCaret];
+      if (!slot) {
+        return;
+      }
+      if (slot.hint) {
+        state.cCaret = Math.min(layout.flat.length, state.cCaret + 1);
+      } else if (!/\s/.test(event.key)) {
+        state.cLetters[slot.index] = event.key;
+        state.cCaret = Math.min(layout.flat.length, state.cCaret + 1);
+      }
+      renderConstructCard(element, current);
+    });
+    if (active) {
+      scaffold.focus({ preventScroll: true });
+    }
+  }
+  $("#prev").addEventListener("click", () => advanceFocus(-1));
+}
+
+async function submitConstruct() {
+  const current = focusEntry();
+  if (!current || current.type !== "C" || constructSubmitting) {
+    return;
+  }
+  const feedback = feedbackFor(current.uid);
+  if (feedback && feedback.kind !== "retry") {
+    return;
+  }
+  const layout = constructLayout(current.card);
+  if (!constructComplete(layout)) {
+    return;
+  }
+  const response = constructAnswer(layout);
+  const first = state.cFirstAttempt;
+  constructSubmitting = true;
+  clearStatus();
+  try {
+    const result = await api(sessionPath("check"), {
+      method: "POST",
+      body: {
+        card_uid: current.uid,
+        action: "answer",
+        response,
+      },
+    });
+    const nextFirst =
+      result.feedback?.kind === "retry" ? response : first;
+    constructSubmitting = false;
+    setWindow(result.window, {
+      feedback: { uid: current.uid, feedback: result.feedback },
+      cFirstAttempt: nextFirst,
+    });
+  } catch (error) {
+    constructSubmitting = false;
+    showStatus(error.message);
+  }
+}
+
+/* Thin functional face for F. It carries content and submits the real Worker
+ * answer shape; the designed F face follows later. */
 function faceTitle(type) {
   return `<h2>${escapeHtml(CARD_NAMES[type] ?? type)}</h2>`;
 }
 
 function latinInput(name, label) {
   return `<p><label>${escapeHtml(label)} <input name="${name}" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false"></label></p>`;
-}
-
-function hintList(parts) {
-  return parts
-    .map((part) => {
-      const hint = `${part.first_letter}… (${part.length})`;
-      return part.hebrew
-        ? `<span class="ltr">${escapeHtml(hint)}</span> <span class="he">${escapeHtml(part.hebrew)}</span>`
-        : `<span class="ltr">${escapeHtml(hint)}</span>`;
-    })
-    .join(" · ");
 }
 
 function faceMessage(feedback) {
@@ -654,29 +1145,21 @@ function faceMessage(feedback) {
   return "";
 }
 
-function renderFace(element, type, view) {
-  let form = "";
-  if (type === "C") {
-    form = `
-      <p class="he">${escapeHtml(view.hebrew ?? "")}</p>
-      <p>Genus: ${hintList(view.genus_parts)}</p>
-      <p>Epithet: ${hintList(view.epithet_parts)}</p>
-      <form id="face-form">
-        ${latinInput("response", "Latin name")}
-        <p><button type="submit">Check</button></p>
-      </form>`;
-  } else {
-    form = `
-      <p class="he">${escapeHtml(view.hebrew ?? "")}</p>
-      <form id="face-form">
-        ${latinInput("response", "Latin name")}
-        <p><button type="submit">Check</button></p>
-      </form>`;
-  }
+function renderFace(element, type, current) {
+  const view = current.card;
+  const form = `
+    <p class="he">${escapeHtml(view.hebrew ?? "")}</p>
+    <form id="face-form">
+      ${latinInput("response", "Latin name")}
+      <p><button type="submit">Check</button></p>
+    </form>`;
   element.innerHTML = `${faceTitle(type)}${form}`;
   $("#face-form").addEventListener("submit", submitFace);
   const input = element.querySelector('input[name="response"]');
   if (input) {
+    if (typeof current.draft === "string") {
+      input.value = current.draft;
+    }
     input.focus();
   }
 }
@@ -711,14 +1194,56 @@ async function submitFace(event) {
   }
 }
 
-function setWindow(window, { feedback = null, shift = 0 } = {}) {
+function setWindow(
+  window,
+  { feedback = null, shift = 0, cFirstAttempt = null } = {},
+) {
+  const focus = window.focus ?? null;
+  const retryFeedback = focus?.pending_retry?.feedback ?? null;
   state.window = window;
-  state.feedback = feedback;
+  state.feedback =
+    feedback ??
+    (retryFeedback
+      ? { uid: focus.uid, feedback: retryFeedback }
+      : null);
   state.elementsChoices = {};
   state.elementsChoiceUid = null;
   state.rChoice = null;
   state.rChoiceUid = null;
+  state.cUid = null;
+  state.cLetters = {};
+  state.cCaret = 0;
+  state.cFirstAttempt =
+    cFirstAttempt ?? retryFeedback?.response ?? null;
   renderSession({ shift });
+}
+
+function currentDraft(current) {
+  if (!current) {
+    return null;
+  }
+  if (current.type === "E") {
+    return Object.keys(state.elementsChoices).length > 0
+      ? { ...state.elementsChoices }
+      : null;
+  }
+  if (current.type === "R") {
+    return state.rChoice || null;
+  }
+  if (current.type === "C") {
+    if (Object.keys(state.cLetters).length === 0) {
+      return null;
+    }
+    return constructAnswer(constructLayout(current.card));
+  }
+  if (current.type === "F") {
+    const input = $("#face-form")?.querySelector(
+      'input[name="response"]',
+    );
+    const text = input ? input.value.trim() : "";
+    return text || null;
+  }
+  return null;
 }
 
 async function advanceFocus(delta) {
@@ -730,7 +1255,11 @@ async function advanceFocus(delta) {
   try {
     const result = await api(sessionPath("advance"), {
       method: "POST",
-      body: { card_uid: focus.uid, delta },
+      body: {
+        card_uid: focus.uid,
+        delta,
+        draft: currentDraft(focus),
+      },
     });
     setWindow(result.window, {
       feedback: null,
@@ -1585,13 +2114,7 @@ async function handleRowAction(id, action) {
 }
 
 async function loadSession() {
-  state.feedback = null;
-  state.elementsChoices = {};
-  state.elementsChoiceUid = null;
-  state.rChoice = null;
-  state.rChoiceUid = null;
-  state.window = await api(sessionPath());
-  renderSession();
+  setWindow(await api(sessionPath()));
 }
 
 async function boot() {
@@ -1658,6 +2181,15 @@ async function boot() {
   };
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("resize", () => {
+    window.clearTimeout(constructResizeTimer);
+    constructResizeTimer = window.setTimeout(() => {
+      const current = focusEntry();
+      if (current?.type === "C") {
+        renderCard(current);
+      }
+    }, 120);
+  });
   if (!getToken()) {
     showStatus("No token. Set localStorage['birds.token'] and reload.");
     return;

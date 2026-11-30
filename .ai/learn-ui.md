@@ -1,10 +1,10 @@
 # Browser UI
 
-Status (2026-11-29): implemented — shell, L/E/R cards, search results and
-panel, Worker-owned window navigation over completed/current cards, thin C/F
-forms, session creation from the search, session drawer
+Status (2026-11-30): implemented — shell, L/E/R/C cards, search results and
+panel, Worker-owned window navigation over completed/current cards, a thin F
+form, session creation from the search, session drawer
 (switch/rename/delete). E/R/C/F face design is complete in `learn/design/`;
-C/F implementation is pending, along with settings, help, reader and
+F implementation is pending, along with settings, help, reader and
 non-session series. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
@@ -20,10 +20,11 @@ mocks in `learn/design/`. Type colours are provisional.
 ## Navigation
 
 - The browser renders the Worker window and stores only the last window plus
-  the last feedback. It has no cursor, history map or local position rules. A
-  check leaves the checked card in place; Next, Previous and the strip are
-  advances. E's feedback and the post-check future both come from the returned
-  window.
+  the last feedback, the focus draft and the focus retry record. It has no
+  cursor, history map or local position rules. A check leaves the checked card
+  in place; Next, Previous and the strip are advances. Partial answers are
+  sent as drafts with advance and restored from the returned focus. E's
+  feedback and the post-check future both come from the returned window.
 - The window labels each card's origin and the live card. The strip dims
   history and highlights the live card directly; it never infers either from
   array position or counts.
@@ -71,11 +72,18 @@ mocks in `learn/design/`. Type colours are provisional.
   the correct answer below; a near miss stays in the input row with the
   correct answer below. C and F reserve a status line; R reserves its hint
   line.
-- C's scaffold is the input: the caret visits hinted letters, any key is
-  accepted and the caret advances, Backspace steps back without deleting
-  hints, and the arrows move the caret. All letters use the ink colour; a
-  near miss marks only the wrong and correct letters, with an ochre or green
-  patch and glow.
+- C's scaffold is the input: the caret sits before each slot's letter,
+  including hinted letters; any key is accepted and the caret advances,
+  Backspace steps back without deleting hints, and the arrows move the caret.
+  All letters use the ink colour; a near miss marks only the wrong and correct
+  letters, with an ochre or green patch and glow. The first wrong line and the
+  current partial answer are Worker state; navigating away and back restores
+  both. Checking another card clears the retry and its draft. The caret
+  returns to the first empty slot.
+- Every answerable card keeps a per-card draft: E's selected options, R's
+  selected name, C's scaffold and F's text. A draft is saved when the reviewer
+  navigates away and is cleared by that card's check. A draft is never shown
+  in the timeline.
 - E shows one row per element with bilingual gloss chips. A repeated element
   (genus and epithet) is one row with one form; the part/theme pair wraps
   rather than hiding under the first chip. Check is enabled only when every
@@ -164,6 +172,6 @@ be restored after reload or tab close.
 
 ## Open
 
-- C/F faces; non-session series from search results; create-or-switch;
+- F face; non-session series from search results; create-or-switch;
   settings and help; error surfaces; reader; manual list building; live search
   vs Enter.

@@ -34,7 +34,9 @@ in the canonical files; superseded drafts are in git history.
 - History is linear. A correct redo records only; a wrong redo follows the
   same two attempts as a live card, and only the second wrong truncates the
   future, pours cards back and re-applies the retry. Attempt state is one
-  session-owned `pending_retry_uid`; the client only displays it.
+  session-owned `pending_retry` record with the first wrong feedback; partial
+  answers are a per-card `drafts` map. `advance` may checkpoint a changed
+  draft; checking another card clears the retry and the retry card's draft.
 - Navigation is Worker-owned: the client holds only the last window, not a
   cursor. Details: `learn/WORKER-API.md`, `learn-cloudflare.md`.
 - No passing/mastery table and no review levels. A correct F completes a
@@ -59,8 +61,8 @@ in the canonical files; superseded drafts are in git history.
   pinned CC BY 4.0 source, resized to 512 px WebP and served by a public
   Worker route. The footer carries one linked credit line.
 - Scope: the browser has L, search, session creation and the session drawer,
-  the Worker-owned window timeline, redo, the designed L/E/R faces and thin C/F
-  forms; E/R/C/F face design is complete, C/F implementation remains.
+  the Worker-owned window timeline, redo, the designed L/E/R/C faces and a thin
+  F form; E/R/C/F face design is complete, F implementation remains.
   Non-session series are future work. The Python CLI targets the removed
   session routes and is intentionally broken until a later pass; its per-card
   commands and card runs are removed.

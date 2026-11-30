@@ -112,23 +112,33 @@ test("the shared Hebrew name includes both Oenanthe species", () => {
   assert.equal(recognize.options.length, 5);
 });
 
-test("C view concatenates split and unsplit word shapes", () => {
+test("C view exposes the fixed head and split/unsplit clues", () => {
   const construct = view("acrocephalus-agricola", "C");
+  assert.equal(construct.english, "Paddyfield warbler");
+  assert.equal(construct.family_he, "קניתיים");
+  assert.equal(construct.order, "Passeriformes");
+  assert.equal(construct.status, "A");
+  assert.deepEqual(construct.status_categories, ["accidental"]);
   assert.deepEqual(construct.genus_parts, [
-    { hebrew: "פסגה", first_letter: "A", length: 4 },
-    { hebrew: "ראש", first_letter: "c", length: 8 },
+    {
+      hebrew: "פסגה",
+      english: "summit, peak",
+      first_letter: "A",
+      length: 4,
+    },
+    { hebrew: "ראש", english: "head", first_letter: "c", length: 8 },
   ]);
   assert.deepEqual(construct.epithet_parts, [
-    { hebrew: "שדה", first_letter: "a", length: 4 },
-    { hebrew: "שוכן", first_letter: "c", length: 4 },
+    { hebrew: "שדה", english: "field", first_letter: "a", length: 4 },
+    { hebrew: "שוכן", english: "dweller", first_letter: "c", length: 4 },
   ]);
 
   const merula = view("turdus-merula", "C");
   assert.deepEqual(merula.genus_parts, [
-    { hebrew: "", first_letter: "T", length: 6 },
+    { hebrew: "", english: "", first_letter: "T", length: 6 },
   ]);
   assert.deepEqual(merula.epithet_parts, [
-    { hebrew: "", first_letter: "m", length: 6 },
+    { hebrew: "", english: "", first_letter: "m", length: 6 },
   ]);
 });
 

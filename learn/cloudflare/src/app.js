@@ -609,10 +609,15 @@ async function submitAnswer(env, identity, sessionId, request) {
   const card = position.card;
   const view = cardFor(catalog, card);
   const action = String(body.action ?? "");
-  const attempt =
-    session.document.pending_retry_uid === cardUid ? 2 : 1;
+  const previousRetry = session.document.pending_retry ?? null;
+  const attempt = previousRetry?.card_uid === cardUid ? 2 : 1;
   // Any check replaces the previous active card. A retry puts it back below.
-  session.document.pending_retry_uid = null;
+  session.document.pending_retry = null;
+  const drafts = session.document.drafts ?? (session.document.drafts = {});
+  if (previousRetry && previousRetry.card_uid !== cardUid) {
+    delete drafts[previousRetry.card_uid];
+  }
+  delete drafts[cardUid];
 
   let feedback = null;
 
@@ -632,7 +637,7 @@ async function submitAnswer(env, identity, sessionId, request) {
       );
       feedback = graded.feedback;
       if (graded.outcome === "retry") {
-        session.document.pending_retry_uid = cardUid;
+        session.document.pending_retry = { card_uid: cardUid, feedback };
       } else {
         // Only "wrong" invalidates; the rest are recorded by redo().
         redo(
@@ -663,7 +668,7 @@ async function submitAnswer(env, identity, sessionId, request) {
     } else if (graded.outcome === "near_miss") {
       consume(catalog, profile.document, session.document, "near_miss");
     } else if (graded.outcome === "retry") {
-      session.document.pending_retry_uid = cardUid;
+      session.document.pending_retry = { card_uid: cardUid, feedback };
     } else if (graded.outcome === "wrong") {
       consume(catalog, profile.document, session.document, "wrong");
     } else if (graded.outcome === "graded") {
@@ -677,6 +682,12 @@ async function submitAnswer(env, identity, sessionId, request) {
     }
   }
 
+  if (
+    session.document.queue.length === 0 &&
+    session.document.pending.length === 0
+  ) {
+    session.document.drafts = {};
+  }
   session.document.updated_at = new Date().toISOString();
   profile.document.updated_at = new Date().toISOString();
   await writeJsonObject(
@@ -712,6 +723,53 @@ async function checkRequest(env, identity, sessionId, request, cors) {
   );
 }
 
+function normalizeDraft(card, view, value) {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (card.type === "C" || card.type === "F" || card.type === "R") {
+    if (typeof value !== "string") {
+      throw new HttpError(
+        400,
+        "invalid_request",
+        "draft must be a string for this card",
+      );
+    }
+    const text = value.trim();
+    if (text.length > 200) {
+      throw new HttpError(400, "invalid_request", "draft is too long");
+    }
+    if (card.type === "R") {
+      return view.options.some((option) => option.species_id === text)
+        ? text
+        : null;
+    }
+    return text || null;
+  }
+  if (card.type === "E") {
+    if (typeof value !== "object" || Array.isArray(value)) {
+      throw new HttpError(
+        400,
+        "invalid_request",
+        "draft must be an object for an E card",
+      );
+    }
+    const draft = {};
+    for (const row of view.rows) {
+      const chosen = value[row.element_id];
+      if (typeof chosen === "string" && row.options.includes(chosen)) {
+        draft[row.element_id] = chosen;
+      }
+    }
+    return Object.keys(draft).length > 0 ? draft : null;
+  }
+  return null;
+}
+
+function sameDraft(left, right) {
+  return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+}
+
 async function advanceRequest(env, identity, sessionId, request, cors) {
   const body = requireObjectBody(await readJson(request));
   const cardUid = String(body.card_uid ?? "");
@@ -724,6 +782,33 @@ async function advanceRequest(env, identity, sessionId, request, cors) {
   }
   const profile = await loadProfile(env, identity);
   const session = await loadSession(env, identity, sessionId);
+
+  if (Object.hasOwn(body, "draft")) {
+    const position = classifyCard(session.document, cardUid);
+    if (position.kind !== "missing" && position.kind !== "future") {
+      const view = cardFor(catalog, position.card);
+      const draft = normalizeDraft(position.card, view, body.draft);
+      const drafts = session.document.drafts ?? (session.document.drafts = {});
+      const existing = Object.hasOwn(drafts, cardUid)
+        ? drafts[cardUid]
+        : null;
+      if (!sameDraft(existing, draft)) {
+        if (draft === null) {
+          delete drafts[cardUid];
+        } else {
+          drafts[cardUid] = draft;
+        }
+        session.document.updated_at = new Date().toISOString();
+        await writeJsonObject(
+          env.PROGRESS,
+          sessionKey(identity, sessionId),
+          session.document,
+          session.revision,
+        );
+      }
+    }
+  }
+
   return jsonResponse(
     {
       window: advanceView(

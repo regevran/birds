@@ -43,10 +43,10 @@ element and text and list the matching element entries. Search and sessions
 require a stored login and a reachable Worker. The CLI session flow still
 targets the removed session routes and is out of date until its window-API
 pass. The browser client has the L/E/R cards, search, session creation and
-drawer, the Worker-owned window timeline, redo and thin C/F forms; the
-remaining card faces and the reader are next. V cards, hints and non-session
+drawer, the Worker-owned window timeline, redo, per-card drafts, the designed
+C card and a thin F form; the F face and the reader are next. V cards, hints and non-session
 series are deferred. There are 99 Python tests (three live Worker tests skip
-unless configured) and 107 Worker tests.
+unless configured) and 112 Worker tests.
 
 ## Progress Worker
 

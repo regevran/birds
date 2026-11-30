@@ -52,9 +52,11 @@ shows per-word marks. Hebrew/English grading is later.
 - Active cap 7 (settings 5/7/10). Refill pulls whole pending groups and
   interleaves them while fewer than the cap are active.
 - Soft return moves the card and its later chain 30–50 cards ahead.
-- First wrong R/C/F records a session `pending_retry_uid`; the card stays
-  current at attempt 2. Second wrong falls back one card (F→C→R→L); the bird
-  stays active. Checking any other card clears the pending retry.
+- First wrong R/C/F records a session `pending_retry {card_uid, feedback}`;
+  the card stays at attempt 2. Second wrong falls back one card (F→C→R→L); the
+  bird stays active. Checking any other card clears the pending retry and the
+  retry card's draft. Partial answers live in a per-card `drafts` map,
+  independent of retry; navigation checkpoints them.
 - E and L always advance.
 - A session is complete when queue and pending are empty; it stays saved.
 - `percent_completed` is the share of the session's initial birds with no
@@ -77,9 +79,10 @@ shows per-word marks. Hebrew/English grading is later.
 - Rename changes the name only. Delete removes any non-`default`; a vanished
   selection falls back to `default`.
 - Two clients on one session see each other's progress; a stale write is
-  `412`. The session owns the single `pending_retry_uid`; cards and clients do
-  not store attempts. Worker-side check/redo mechanics and navigation are in
-  `learn-cloudflare.md`; endpoint shapes are in `learn/WORKER-API.md`.
+  `412`. The session owns the single `pending_retry` record and the per-card
+  `drafts`; cards and clients do not store attempts. Worker-side check/redo
+  mechanics and navigation are in `learn-cloudflare.md`; endpoint shapes are
+  in `learn/WORKER-API.md`.
 - Correct/advance redo records only. Wrong redo follows the same two attempts
   as a live card: first wrong retries in place, second wrong truncates after
   the card, pours invalidated cards back into their pending groups and

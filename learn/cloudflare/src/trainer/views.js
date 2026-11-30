@@ -256,16 +256,21 @@ function constructParts(word, parts, catalog) {
     return [
       {
         hebrew: "",
+        english: "",
         first_letter: word.charAt(0),
         length: word.length,
       },
     ];
   }
-  return parts.map((part) => ({
-    hebrew: catalog.element(part.element_id).he,
-    first_letter: part.latin.charAt(0),
-    length: part.latin.length,
-  }));
+  return parts.map((part) => {
+    const element = catalog.element(part.element_id);
+    return {
+      hebrew: element.he,
+      english: element.en,
+      first_letter: part.latin.charAt(0),
+      length: part.latin.length,
+    };
+  });
 }
 
 function constructView(catalog, bird) {
@@ -278,8 +283,13 @@ function constructView(catalog, bird) {
   return {
     card_type: "C",
     species_id: bird.species_id,
-    family: bird.family,
+    english: bird.english,
     hebrew: bird.hebrew,
+    family: bird.family,
+    family_he: bird.family_he,
+    order: bird.order,
+    status: bird.status,
+    status_categories: bird.status_categories,
     genus_parts: constructParts(
       bird.genus,
       bird.genus_parts,

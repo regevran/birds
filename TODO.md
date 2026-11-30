@@ -12,9 +12,11 @@
 
 [x] Deploy the progress Worker - [details](.ai/learn-cloudflare.md)
 [ ] Deploy the v2 Worker and upload the v2 `users.json` with `learn-worker-users-deploy` (needs a remote login; remote sessions were wiped on 2026-11-30)
-[ ] Card views: add the fixed-head fields to C/F and English part glosses for C (E and R now carry them)
+[x] C card view: fixed-head fields and English part glosses (E and R already carried them)
+[ ] F card view: fixed-head fields (C and E/R now carry them)
 [x] Remove the stateless card API (`/app/cards*`) and the CLI per-card commands and card runs
-[x] Worker-owned attempt mechanics: one session `pending_retry_uid`, fresh history retries, no client-sent attempt
+[x] Worker-owned attempt mechanics: one session `pending_retry` record, fresh history retries, no client-sent attempt
+[x] Persist partial answers as per-card drafts; send them with `advance`, restore on return, clear on `check`
 
 ## CLI
 
@@ -26,7 +28,7 @@
 [x] Worker-owned window navigation: `check` keeps the checked card as the centre; `advance` slides the window; no client cursor
 [x] Look-ahead timeline: 3 before + fixed lens + 3 after, collapse to icon
 [x] Design the E/R/C/F card faces (thin functional forms exist)
-[ ] Implement the designed card faces in the client - L, E, R done; C, F next
+[ ] Implement the designed card faces in the client - L, E, R, C done; F next
 [x] Session drawer
 [ ] Split the search box result - add elements-parts to the right-bottom area
 [ ] Keep Check pressable when the typed answer is incomplete (C scaffold and F line); allow partial submissions

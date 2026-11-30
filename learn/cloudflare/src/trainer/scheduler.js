@@ -426,7 +426,8 @@ export function createSession(
     queue: [],
     history: [],
     session_card_count: 0,
-    pending_retry_uid: null,
+    pending_retry: null,
+    drafts: {},
   };
   initialFill(catalog, profile, session, { uid });
   return session;
@@ -550,6 +551,13 @@ export function redo(
   const tail = session.history.slice(index + 1);
   const planned = session.queue;
   const invalidated = tail.length + planned.length;
+  const drafts = session.drafts ?? (session.drafts = {});
+  for (const entry of tail) {
+    delete drafts[entry.card.uid];
+  }
+  for (const card of planned) {
+    delete drafts[card.uid];
+  }
 
   session.history = session.history.slice(0, index + 1);
   session.history[index].result = "wrong";
@@ -675,12 +683,23 @@ function windowCard(catalog, item) {
 
 function windowFocus(catalog, session, item) {
   const card = item.card;
+  const pending =
+    session.pending_retry?.card_uid === card.uid
+      ? session.pending_retry
+      : null;
   return {
     list: item.list,
     position: item.position,
     uid: card.uid,
     type: card.type,
-    attempt: session.pending_retry_uid === card.uid ? 2 : 1,
+    attempt: pending ? 2 : 1,
+    pending_retry: pending
+      ? {
+          card_uid: pending.card_uid,
+          feedback: pending.feedback,
+        }
+      : null,
+    draft: session.drafts?.[card.uid] ?? null,
     hebrew: catalog.bird(card.species_id).hebrew,
     card: cardFor(catalog, card),
   };

@@ -67,17 +67,17 @@ Workflows: `cmake --workflow --preset data|book`; help:
 ## Status (2026-11-26)
 
 - **Book:** builds and installs; specification in `book-reference.md`.
-- **Worker:** implemented locally; 107 Node tests. The deployed Worker
+- **Worker:** implemented locally; 112 Node tests. The deployed Worker
   predates the v2 `users.json` and must be redeployed before the v2 accounts
   file is uploaded.
 - **Python CLI:** 99 tests (3 live Worker tests skip unless configured). It
   targets the removed session routes and is intentionally broken until a later
   pass; the per-card commands and card runs are removed.
-- **Browser:** shell, L/E/R cards, search results/panel, session creation and
-  the session drawer, Worker-owned window timeline (check/advance), redo, the
-  designed L/E/R faces and thin C/F forms. Card-face design is complete; faces
-  are being implemented (L, E, R done). Pending: C/F implementation, settings,
-  reader and non-session series.
+- **Browser:** shell, L/E/R/C cards, search results/panel, session creation and
+  the session drawer, Worker-owned window timeline (check/advance), redo,
+  per-card drafts across E/R/C/F, the designed L/E/R/C faces and a thin F form.
+  Card-face design is complete; faces are being implemented (L, E, R, C done).
+  Pending: F implementation, settings, reader and non-session series.
 - **Illustrations:** 565/565 generated and uploaded to local and remote R2.
   The public media route is in the new Worker, so remote serving waits for the
   deployment.

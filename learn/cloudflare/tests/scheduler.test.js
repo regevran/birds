@@ -429,12 +429,32 @@ test("a window derives the attempt from the session's pending retry", () => {
   const card = currentCard(session);
   assert.equal(windowView(catalog, owner, session).focus.attempt, 1);
 
-  session.pending_retry_uid = card.uid;
+  session.pending_retry = {
+    card_uid: card.uid,
+    feedback: { kind: "retry", response: "wrong", message: "wrong; try again" },
+  };
+  session.drafts[card.uid] = "partial";
   const view = windowView(catalog, owner, session);
   assert.equal(view.focus.attempt, 2);
-  assert.equal(Object.hasOwn(view.focus, "retry"), false);
+  assert.equal(view.focus.pending_retry.feedback.kind, "retry");
+  assert.equal(view.focus.draft, "partial");
   assert.equal(owner.global_counter, 0);
   assert.equal(session.session_card_count, 0);
+});
+
+test("a wrong redo drops drafts for invalidated cards", () => {
+  const { profile: owner, session } = sessionFor(
+    "acrocephalus-agricola",
+  );
+  const redone = currentCard(session);
+  consume(catalog, owner, session, "advance");
+  const planned = session.queue[0];
+  session.drafts[redone.uid] = "kept";
+  session.drafts[planned.uid] = "discarded";
+
+  redo(catalog, owner, session, redone.uid, "wrong");
+  assert.equal(session.drafts[planned.uid], undefined);
+  assert.equal(session.drafts[redone.uid], "kept");
 });
 
 test("stale card ids are rejected", () => {

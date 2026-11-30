@@ -1,6 +1,6 @@
 # Progress Worker
 
-Status: implemented locally; 107 Node tests. The deployed Worker is old: it
+Status: implemented locally; 112 Node tests. The deployed Worker is old: it
 predates the v2 `users.json` and the tests-scope removal. Do not upload the new
 `users.json` until a v2 Worker is deployed. The Worker provides `/fs` (scoped
 files) and `/app` (trainer). The browser uses the window API; the Python CLI
@@ -46,17 +46,20 @@ images only. Images are not committed; the source is pinned in
 `session.json`: identity, `skill`, `status`, `filter` (families, orders,
 genera, statuses, search), `created_from`, settings, seed, initial pool,
 `pending` (ordered per-bird groups), `queue` (unseen; `queue[0]` is current),
-`history` (`{card, result, at}`) and `pending_retry_uid` (the one card whose
-first attempt was just missed, or `null`). Cards do not store attempts.
-Schema v2 only; no migration; older documents without the field behave as
-`null`.
+`history` (`{card, result, at}`), `pending_retry` (the one card whose first
+attempt was just missed, with its retry feedback, or `null`) and `drafts` (a
+map of card uid to the current partial answer). Cards do not store attempts or
+drafts. Checking a card clears its draft; checking another card clears the
+retry card's draft; redo invalidation and session completion prune drafts.
+Schema v2 only; no migration.
 
 ## Navigation
 
 The session state is `history` (completed, oldest first) plus `queue`; windows
-are pure slices of their concatenation. `check` mutates, `advance` reads.
-Shapes and rules are in `learn/WORKER-API.md`; the browser keeps only the last
-window plus feedback, with no cursor or history pages.
+are pure slices of their concatenation. `check` mutates; `advance` reads
+unless it checkpoints a changed draft. Shapes and rules are in
+`learn/WORKER-API.md`; the browser keeps only the last window plus feedback,
+the focus draft and the focus retry record, with no cursor or history pages.
 
 ## Accounts and tokens
 
@@ -73,7 +76,8 @@ window plus feedback, with no cursor or history pages.
 
 The R2 ETag is the revision (`X-Revision`, `If-Match`). Two clients on one
 session see each other's progress. Check classification and `not_current` /
-`stale_card` are in `learn/WORKER-API.md`; `advance` is read-only. A stale
+`stale_card` are in `learn/WORKER-API.md`; `advance` is read-only unless it
+checkpoints a changed draft. A stale
 write is `412`; the client reloads.
 
 ## Clients and tests
@@ -83,9 +87,9 @@ write is `412`; the client reloads.
   `~/.birds_trainer_state.json`. It still targets the removed session routes;
   per-card commands and card runs are gone.
 - Browser: `learn/web`, same `/app`; L, search, session creation and drawer,
-  Worker-owned window timeline, redo, the designed L/E/R faces and thin C/F
-  forms.
-- Node tests: `learn-worker-test` (107) with an in-memory R2 binding. Python:
+  Worker-owned window timeline, redo, the designed L/E/R/C faces and a thin F
+  form.
+- Node tests: `learn-worker-test` (112) with an in-memory R2 binding. Python:
   99 tests; live Worker tests use local `wrangler dev` and skip without
   `BIRDS_TEST_*`.
 

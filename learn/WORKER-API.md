@@ -536,6 +536,8 @@ shape.
     "uid": "c_c5cfa622f7a5",
     "type": "C",
     "attempt": 1,
+    "pending_retry": null,
+    "draft": null,
     "hebrew": "קנית אורז",
     "card": { }
   },
@@ -566,16 +568,24 @@ be focused, including a future card. A future focus is a preview: `advance`
 returns it, but `check` rejects it with `409 not_current`.
 
 `focus.attempt` is the attempt number the next `check` of that card would use:
-`1` normally, or `2` when the session's single `pending_retry_uid` names that
-card. The attempt belongs to the session, not to the card and not to the
+`1` normally, or `2` when the session's single `pending_retry` record names
+that card. The attempt belongs to the session, not to the card and not to the
 client; no check request carries an attempt.
 
 A session stores the one card whose first attempt was just missed as
-`pending_retry_uid` (or `null`). Every successful check clears the previous
-pointer before grading; only a `retry` sets it again. Nothing is special-cased
-by card type, so L and E clear it by being checked like any other card. A
-first wrong R/C/F sets it; a terminal outcome leaves it clear. Therefore only
-the most recently checked card can be at attempt 2.
+`pending_retry: {card_uid, feedback}` (or `null`), where `feedback` is the
+`retry` feedback returned by the first wrong check. It also stores partial
+answers as a `drafts` map keyed by card uid; this is independent of retry and
+also covers drafts before the first check. Every successful check clears the
+previous retry and the checked card's draft before grading; only a `retry`
+sets a new retry. If the check is on a different card, the reset retry card's
+draft is discarded too. Nothing is special-cased by card type, so L and E
+clear the retry by being checked like any other card. Therefore only the most
+recently checked card can be at attempt 2.
+
+`focus.pending_retry` is that record when the focus is the retry card, or
+`null`. `focus.draft` is the saved draft for the focused card, or `null`; it
+is not part of the card payload and is never shown in the timeline.
 
 ### `DELETE /app/sessions/<id>`
 
@@ -692,13 +702,13 @@ history card in place; a second wrong rebuilds what follows it.
 A **correct or advance redo** records the result only: no cards are inserted,
 no bird is introduced, and the future does not change. A **wrong redo** follows
 the same two-attempt rule as a live card: the first wrong returns `retry`,
-sets `pending_retry_uid` to the redone card, and leaves the history and future
-unchanged; the second wrong truncates the history after the redone card, pours
-every invalidated card (completed future and planned queue) back into the
-per-bird pending pool, re-applies the failure retry, and returns a view in
-which everything after the redone card is unseen. Checking another card
-between those two attempts clears the pending retry, so the next visit starts
-fresh.
+sets `pending_retry` to the redone card with its feedback, and leaves the
+history and future unchanged; the second wrong truncates the history after the
+redone card, pours every invalidated card (completed future and planned queue)
+back into the per-bird pending pool, deletes their drafts, re-applies the
+failure retry, and returns a view in which everything after the redone card is
+unseen. Checking another card between those two attempts clears the pending
+retry and the retry card's draft, so the next visit starts fresh.
 
 #### Session feedback
 
@@ -782,11 +792,10 @@ The expected answer is not included on a retry.
 Session rules:
 
 - First wrong R/C/F: retry; the card stays where it is (current or history)
-  and the session's `pending_retry_uid` names it. The window focus then
-  reports `attempt: 2`.
-- Second wrong: clear `pending_retry_uid`; a live card is consumed and the
-  fallback chain is inserted, while a history redo truncates as described
-  above.
+  and the session's `pending_retry` record names it with the retry feedback.
+  The window focus then reports `attempt: 2` and `pending_retry`.
+- Second wrong: clear `pending_retry`; a live card is consumed and the fallback
+  chain is inserted, while a history redo truncates as described above.
 - Near miss on C/F: consume and move the card plus its chain ahead.
 - Correct F completes the chain; there is no passing or review-level state.
 - L and E advance the queue after their result.
@@ -795,14 +804,14 @@ Session rules:
 
 ### `POST /app/sessions/<id>/advance`
 
-Pure navigation. The body asks for a window `delta` cards away from
-`card_uid` in `history ++ queue`:
+Navigation with an optional draft checkpoint. The body asks for a window
+`delta` cards away from `card_uid` in `history ++ queue`:
 
 ```sh
 curl -s -X POST "$BASE/app/sessions/20261122-1831-3c34/advance" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"card_uid":"c_c5cfa622f7a5","delta":1}'
+  -d '{"card_uid":"c_c5cfa622f7a5","delta":1,"draft":"Phylloscopus sibilat"}'
 ```
 
 ```json
@@ -813,9 +822,26 @@ curl -s -X POST "$BASE/app/sessions/20261122-1831-3c34/advance" \
 
 `delta` is an integer; `1` and `-1` are the usual steps, but any number is
 accepted. The target is clamped to the timeline ends. Any card in
-`history ++ queue` can be the target, including a future card. `advance`
-never grades, records or writes; the session is unchanged. A client that wants
-the window around a card without moving can send `delta: 0`.
+`history ++ queue` can be the target, including a future card.
+
+If `draft` is present, the Worker checkpoints the partial answer for the card
+being left (`card_uid`):
+
+- `C` and `F` drafts are strings; `R` is the selected species id; `E` is an
+  object of element id to chosen option. A draft of the wrong shape is `400`.
+- An empty/null draft deletes that card's saved draft; a non-empty draft
+  replaces it. If the draft is unchanged, nothing is written. Checks delete
+  the checked card's draft; redo invalidation and session completion prune
+  drafts too.
+- Drafts are accepted for current and history cards; a future card's draft is
+  ignored. `advance` never grades and never records a result. Without a
+  changed draft, it does not write and the session is unchanged. With a
+  changed draft, only `drafts[card_uid]` and `updated_at` change.
+- The target window carries the target's `focus.draft` so the client can
+  restore it.
+
+A client that wants the window around a card without moving can send
+`delta: 0`.
 
 ## Card payloads
 
@@ -827,7 +853,7 @@ on the card type:
 | L | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `parts[]`, `bridge[]`, `whole_names[]` |
 | E | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `rows[]`; each row has `element_id`, `latin_forms[]`, `theme`, `options[]`, `option_glosses[]` (English, aligned with `options`) |
 | R | `species_id`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `options[]`; each option has `latin`, `species_id` |
-| C | `species_id`, `family`, `hebrew`, `genus_parts[]`, `epithet_parts[]`; each part has `hebrew`, `first_letter`, `length` |
+| C | `species_id`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `genus_parts[]`, `epithet_parts[]`; each part has `hebrew`, `english`, `first_letter`, `length` |
 | F | `species_id`, `family`, `hebrew` |
 
 L is a learning card and intentionally shows the full name. R options and E

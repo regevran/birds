@@ -510,6 +510,8 @@ test("a first wrong R answer is retried without consuming", async () => {
   assert.equal(view.focus.type, "R");
   assert.equal(view.focus.attempt, 2);
   assert.equal(Object.hasOwn(view.focus, "retry"), false);
+  assert.equal(view.focus.pending_retry.feedback.chosen, wrong.latin);
+  assert.equal(view.focus.draft, null);
   assert.equal(view.session.session_card_count, 2);
   assert.equal(view.session.global_counter, 2);
 
@@ -598,6 +600,8 @@ test("checking another card clears the pending retry", async () => {
   view = await currentWindow(env, token, view);
   assert.equal(view.focus.type, "R");
   assert.equal(view.focus.attempt, 1);
+  assert.equal(view.focus.pending_retry, null);
+  assert.equal(view.focus.draft, null);
 
   response = await answer(env, token, view, {
     action: "answer",
@@ -605,6 +609,169 @@ test("checking another card clears the pending retry", async () => {
   });
   assert.equal(response.feedback.kind, "retry");
   assert.equal(response.checked.focus.attempt, 2);
+});
+
+test("advance stores drafts for E, R, C and F cards", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  let view = await createSession(env, token);
+
+  for (const type of ["E", "R", "C", "F"]) {
+    view = await advanceTo(env, token, view, type);
+    const uid = view.focus.uid;
+    let draft;
+    if (type === "E") {
+      const row = view.focus.card.rows[0];
+      draft = { [row.element_id]: row.options[0] };
+    } else if (type === "R") {
+      draft = view.focus.card.options[0].species_id;
+    } else {
+      draft = "Acro";
+    }
+
+    const saved = await appRequest(
+      env,
+      token,
+      `/app/sessions/${sessionId(view)}/advance`,
+      { method: "POST", body: { card_uid: uid, delta: 0, draft } },
+    );
+    assert.equal(saved.status, 200);
+    assert.equal(saved.document.window.focus.uid, uid);
+    assert.deepEqual(saved.document.window.focus.draft, draft);
+
+    const key = `users/alice/sessions/${sessionId(view)}.json`;
+    const document = await (await env.PROGRESS.get(key)).json();
+    assert.deepEqual(document.drafts[uid], draft);
+  }
+});
+
+test("a C draft survives navigation and clears on check", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  let view = await createSession(env, token);
+  view = await advanceTo(env, token, view, "C");
+  const uid = view.focus.uid;
+  const at = view.cards.findIndex((card) => card.uid === uid);
+  const previous = view.cards[at - 1];
+  assert.ok(previous);
+
+  const draft = "Acrocephalus agri";
+  let response = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/advance`,
+    { method: "POST", body: { card_uid: uid, delta: -1, draft } },
+  );
+  assert.equal(response.status, 200);
+  assert.notEqual(response.document.window.focus.uid, uid);
+
+  response = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/advance`,
+    { method: "POST", body: { card_uid: previous.uid, delta: 1 } },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.document.window.focus.uid, uid);
+  assert.equal(response.document.window.focus.draft, draft);
+
+  const checked = await answer(env, token, response.document.window, {
+    action: "answer",
+    response: "nope",
+  });
+  assert.equal(checked.feedback.kind, "retry");
+  assert.equal(checked.checked.focus.attempt, 2);
+  assert.equal(checked.checked.focus.draft, null);
+  assert.equal(
+    checked.checked.focus.pending_retry.feedback.kind,
+    "retry",
+  );
+
+  const key = `users/alice/sessions/${sessionId(view)}.json`;
+  let document = await (await env.PROGRESS.get(key)).json();
+  assert.equal(Object.hasOwn(document.drafts, uid), false);
+});
+
+test("a retry draft survives navigation until another card is checked", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  let view = await createSession(env, token);
+  view = await advanceTo(env, token, view, "C");
+  const uid = view.focus.uid;
+
+  let response = await answer(env, token, view, {
+    action: "answer",
+    response: "nope",
+  });
+  assert.equal(response.feedback.kind, "retry");
+  view = response.checked;
+  const at = view.cards.findIndex((card) => card.uid === uid);
+  const previous = view.cards[at - 1];
+  assert.ok(previous);
+
+  const draft = "Acro";
+  response = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/advance`,
+    { method: "POST", body: { card_uid: uid, delta: -1, draft } },
+  );
+  assert.equal(response.status, 200);
+  response = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/advance`,
+    { method: "POST", body: { card_uid: previous.uid, delta: 1 } },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.document.window.focus.uid, uid);
+  assert.equal(response.document.window.focus.attempt, 2);
+  assert.equal(response.document.window.focus.draft, draft);
+  assert.equal(
+    response.document.window.focus.pending_retry.feedback.kind,
+    "retry",
+  );
+
+  const learnUid = response.document.window.cards.find(
+    (card) => card.list === "history" && card.type === "L",
+  ).uid;
+  const cleared = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/check`,
+    { method: "POST", body: { card_uid: learnUid, action: "advance" } },
+  );
+  assert.equal(cleared.status, 200);
+
+  const after = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/advance`,
+    { method: "POST", body: { card_uid: uid, delta: 0 } },
+  );
+  assert.equal(after.status, 200);
+  assert.equal(after.document.window.focus.uid, uid);
+  assert.equal(after.document.window.focus.attempt, 1);
+  assert.equal(after.document.window.focus.pending_retry, null);
+  assert.equal(after.document.window.focus.draft, null);
+});
+
+test("advance rejects a draft of the wrong shape", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  let view = await createSession(env, token);
+  view = await advanceTo(env, token, view, "C");
+  const response = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(view)}/advance`,
+    {
+      method: "POST",
+      body: { card_uid: view.focus.uid, delta: 0, draft: 42 },
+    },
+  );
+  assert.equal(response.status, 400);
+  assert.equal(response.document.error, "invalid_request");
 });
 
 test("a C near miss moves the card back", async () => {
