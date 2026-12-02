@@ -1,11 +1,10 @@
 # Browser UI
 
-Status (2026-11-30): implemented — shell, L/E/R/C cards, search results and
-panel, Worker-owned window navigation over completed/current cards, a thin F
-form, session creation from the search, session drawer
-(switch/rename/delete). E/R/C/F face design is complete in `learn/design/`;
-F implementation is pending, along with settings, help, reader and
-non-session series. Desktop only.
+Status (2026-11-30): implemented — shell, L/E/R/C/F cards, search results and
+panel, Worker-owned window navigation over completed/current cards, session
+creation from the search, session drawer (switch/rename/delete). E/R/C/F face
+design is complete in `learn/design/`; settings, help, reader and non-session
+series remain. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.
@@ -54,19 +53,33 @@ mocks in `learn/design/`. Type colours are provisional.
   the same position and size. The speaker is absolute at the inline end, so
   the Latin never shifts.
 - R, C and F share one prompt block: Hebrew 46 px, English 16 px.
+- F's answer area reserves three 54 px rows with a real text input in the
+  middle; an unoccupied row is not drawn. Check accepts any non-empty text,
+  including an incomplete answer, and carries the attempt; an empty input
+  leaves Check disabled. The first wrong slides up into the top row and clears
+  the input; a near miss keeps the typed line and slides the spelling down
+  below; the second wrong keeps both attempts and slides the correct name
+  down. Near-miss letters are aligned with a longest-common-subsequence diff,
+  so one missing or extra letter marks that letter only, not the shifted tail.
+  The typed answer is a Worker draft; the first wrong line is the retry
+  feedback. A test does not show the Latin answer before the check.
 - The card frame is fixed by the shell; no non-card element moves. Between
   states only the card content changes. The card foot is pinned to the bottom,
   so Next stays in place as the content changes; the family row sits directly
   under the card title.
-- The card foot has Previous at the inline start and the primary action at
-  the inline end. Previous and the timeline back arrow both move back one
-  card. On L, Next checks the live card and immediately moves to the next
-  card; while reviewing a completed L, Next only moves. On E, Check submits
-  and the score stays on the card until Next. On R, Check submits the selected
-  option; the first wrong keeps the card for the retry, and the final wrong or
-  correct state shows Next. The timeline's forward arrow is pure navigation
-  and is disabled at the live card; only the card's primary action checks the
-  live card.
+- The card foot has three slots: Previous at the inline start, Check/Clear in
+  the centre for E/R/C/F, and Next at the inline end. Previous and Next are
+  pure navigation; Next calls the same `advanceFocus(1)` as the timeline
+  forward arrow and is disabled at the live card until that card is checked.
+  Check never navigates. On L there is no centre action: a live L's Next still
+  checks and advances, while a completed L's Next only moves.
+- After a final E/R/C/F check the centre action becomes Clear. Clear drops the
+  client feedback, answer surface, first-wrong line and attempt display and
+  returns the card to a clean checkable state. The history result is unchanged,
+  so the next Check is a normal Worker redo. During a retry the centre remains
+  Check with the second attempt. Previous and Next stay available. After a
+  final check, focus moves to Next when it is enabled.
+- The timeline's forward arrow and the card's Next use the same advance.
 - C and F reserve three answer rows with the input in the middle row. A first
   wrong moves up, the second turns the input row into a wrong line and puts
   the correct answer below; a near miss stays in the input row with the
@@ -88,19 +101,19 @@ mocks in `learn/design/`. Type colours are provisional.
   (genus and epithet) is one row with one form; the part/theme pair wraps
   rather than hiding under the first chip. Check is enabled only when every
   row has a choice. Feedback marks the chosen and correct chips and keeps a
-  single bilingual score line (`correct 1/2 נכונים`). The Worker returns a
-  window centred on the checked E, so the feedback stays on the card until
-  Next; a correct redo of a completed E records only and leaves the future
-  unchanged.
+  single bilingual score line (`correct 1/2 נכונים`) above the centre Clear
+  button. The Worker returns a window centred on the checked E, so the
+  feedback stays on the card until Clear or Next; a correct redo of a
+  completed E records only and leaves the future unchanged.
 - R shows the Hebrew name as the 46 px prompt, English as the 16 px aid, and
   five Latin options. Check is disabled until one is selected and carries the
   attempt (`Check (1/2)`, then `Check (2/2)`). The attempt is Worker-owned:
   any visited card starts at 1/2, and only the first wrong makes it 2/2. The
   first wrong marks the chosen option and keeps the correct one hidden; the
-  second wrong or a correct answer marks the correct option and replaces Check
-  with Next. A reserved bilingual hint line keeps the height fixed across
+  second wrong or a correct answer marks the correct option and turns Check
+  into Clear. A reserved bilingual hint line keeps the height fixed across
   states.
-- F is מבחן / Test.
+- F is מבחן / Test; its instruction is "Type the Latin name".
 - Illustration on the right on every card, F included, in one fixed 285×300
   plate. Source stickers have different aspect ratios (the build keeps the
   longest side at 512), so the plate uses `object-fit: contain`: tall or wide
@@ -172,6 +185,5 @@ be restored after reload or tab close.
 
 ## Open
 
-- F face; non-session series from search results; create-or-switch;
-  settings and help; error surfaces; reader; manual list building; live search
-  vs Enter.
+- Non-session series from search results; create-or-switch; settings and help;
+  error surfaces; reader; manual list building; live search vs Enter.

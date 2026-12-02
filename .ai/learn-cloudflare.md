@@ -67,8 +67,8 @@ the focus draft and the focus retry record, with no cursor or history pages.
   change or OAuth.
 - `users.json` v2: `{version: 2, iterations: 1000, users: {name: {salt,
   hash}}}`; PBKDF2-HMAC-SHA256 is implied. Generated; the Worker reads R2.
-  Upload with `learn-worker-users-upload` (local) or `-deploy` (remote). Never
-  hand-edit either copy.
+  Deploy with `learn-worker-users-deploy-local` or
+  `learn-worker-users-deploy-remote`. Never hand-edit either copy.
 - Tokens are HMAC-SHA256 `{u, s, exp}`; rotating `AUTH_SECRET` invalidates all.
   Login details: `learn/WORKER-API.md#get-a-token`.
 
@@ -87,8 +87,7 @@ write is `412`; the client reloads.
   `~/.birds_trainer_state.json`. It still targets the removed session routes;
   per-card commands and card runs are gone.
 - Browser: `learn/web`, same `/app`; L, search, session creation and drawer,
-  Worker-owned window timeline, redo, the designed L/E/R/C faces and a thin F
-  form.
+  Worker-owned window timeline, redo and the designed L/E/R/C/F faces.
 - Node tests: `learn-worker-test` (112) with an in-memory R2 binding. Python:
   99 tests; live Worker tests use local `wrangler dev` and skip without
   `BIRDS_TEST_*`.
@@ -99,7 +98,8 @@ write is `412`; the client reloads.
 2. Set `AUTH_SECRET` (`npx wrangler secret put AUTH_SECRET` in
    `learn/cloudflare/`).
 3. Deploy the Worker (`learn-worker-deploy`).
-4. Provision, then upload the v2 `users.json` (`learn-worker-users-deploy`).
+4. Provision, then deploy the v2 `users.json`
+   (`learn-worker-users-deploy-remote`).
 
 The static client will be linked from the portfolio; no custom domain is
 needed. All development sessions, local and remote, were wiped on 2026-11-30;

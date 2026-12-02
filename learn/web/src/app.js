@@ -10,14 +10,6 @@ const TOKEN_KEY = "birds.token";
 const SESSION_KEY = "birds.session";
 const DRAWER_SORT_KEY = "birds.drawerSort";
 
-const CARD_NAMES = {
-  L: "Learn",
-  E: "Elements",
-  R: "Recognize",
-  C: "Construct",
-  F: "Produce",
-};
-
 const state = {
   sessionId: null,
   window: null,
@@ -40,6 +32,9 @@ const state = {
   cLetters: {},
   cCaret: 0,
   cFirstAttempt: null,
+  fUid: null,
+  fText: "",
+  fFirstAttempt: null,
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -200,6 +195,45 @@ function canNext() {
   return Boolean(focus && timelinePosition(focus) < currentPosition());
 }
 
+/* The foot keeps navigation and checking separate: Next is pure navigation
+ * (the same advanceFocus(1) as the timeline arrow), while Check/Clear only
+ * acts on the focused card. */
+function cardFoot({ center = "", nextDisabled = !canNext() } = {}) {
+  return `
+    <div class="card-foot">
+      <span class="foot-slot foot-slot--start">
+        <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
+          <span class="arrow">←</span> Previous
+        </button>
+      </span>
+      ${
+        center
+          ? `<span class="foot-slot foot-slot--center">${center}</span>`
+          : ""
+      }
+      <span class="foot-slot foot-slot--end">
+        <button class="next" id="next" type="button" ${nextDisabled ? "disabled" : ""}>Next <span class="arrow">→</span></button>
+      </span>
+    </div>`;
+}
+
+/* Clear only the client's feedback/presentation for the focused card. The
+ * history result stays; the next check is a normal Worker redo. */
+function clearCheckedCard() {
+  const current = focusEntry();
+  if (!current || !feedbackFor(current.uid)) {
+    return;
+  }
+  setWindow(state.window, { feedback: null });
+}
+
+function focusNextIfAvailable() {
+  const next = $("#next");
+  if (next && !next.disabled) {
+    next.focus({ preventScroll: true });
+  }
+}
+
 function renderSession({ shift = 0 } = {}) {
   const session = state.window?.session;
   const name = session?.name || session?.session_id || "default";
@@ -237,9 +271,9 @@ function renderCard(current) {
     renderConstructCard(element, current);
     return;
   }
-  if (type !== "L") {
-    element.className = "card";
-    renderFace(element, type, current);
+  if (type === "F") {
+    element.className = "card fcard";
+    renderProduceCard(element, current);
     return;
   }
 
@@ -294,12 +328,9 @@ function renderCard(current) {
         </div>
       </div>
     </div>
-    <div class="card-foot">
-      <button class="next" id="next" type="button" ${isLive(current) || canNext() ? "" : "disabled"}>Next <span class="arrow">→</span></button>
-      <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
-        <span class="arrow">←</span> Previous
-      </button>
-    </div>`;
+    ${cardFoot({
+      nextDisabled: !(isLive(current) || canNext()),
+    })}`;
   $("#next").addEventListener("click", learnNext);
   $("#prev").addEventListener("click", () => advanceFocus(-1));
 }
@@ -373,11 +404,18 @@ function renderElementsCard(element, current) {
     }
   }
   const feedback = feedbackFor(current.uid);
+  const final = Boolean(feedback && feedback.kind !== "retry");
   const checkable = current.list === "history" || isLive(current);
   const allChosen = elementsAllChosen(rows);
   const score = feedback
     ? `correct ${feedback.correct}/${feedback.total} נכונים`
     : "";
+  const center = final
+    ? `<span class="ecard-center">` +
+      `<span class="ecard-score">${escapeHtml(score)}</span>` +
+      `<button class="next check" id="card-clear" type="button">Clear</button>` +
+      `</span>`
+    : `<button class="next check" id="card-check" type="button" ${allChosen && checkable ? "" : "disabled"}>Check</button>`;
   element.innerHTML = `
     <div class="card-head">
       <div class="title-he-wrap"><span class="type-mark"></span><span class="card-title-he he">יסודות</span></div>
@@ -411,25 +449,16 @@ function renderElementsCard(element, current) {
         </div>
       </div>
     </div>
-    <div class="card-foot">
-      ${
-        feedback
-          ? `<button class="next" id="e-next" type="button" ${canNext() ? "" : "disabled"}>Next <span class="arrow">→</span></button>` +
-            `<span class="ecard-score">${escapeHtml(score)}</span>`
-          : `<button class="next" id="e-check" type="button" ${allChosen && checkable ? "" : "disabled"}>Check</button>`
-      }
-      <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
-        <span class="arrow">←</span> Previous
-      </button>
-    </div>`;
-  if (feedback) {
-    $("#e-next").addEventListener("click", () => advanceFocus(1));
+    ${cardFoot({ center })}`;
+  if (final) {
+    $("#card-clear").addEventListener("click", clearCheckedCard);
   } else {
     for (const chip of element.querySelectorAll(".gloss-chip")) {
       chip.addEventListener("click", () => selectElementsChip(chip, rows));
     }
-    $("#e-check").addEventListener("click", submitElements);
+    $("#card-check").addEventListener("click", submitElements);
   }
+  $("#next").addEventListener("click", () => advanceFocus(1));
   $("#prev").addEventListener("click", () => advanceFocus(-1));
 }
 
@@ -444,7 +473,7 @@ function selectElementsChip(chip, rows) {
     other.classList.toggle("is-selected", selected);
     other.setAttribute("aria-pressed", selected ? "true" : "false");
   }
-  const check = $("#e-check");
+  const check = $("#card-check");
   if (check) {
     check.disabled = !elementsAllChosen(rows);
   }
@@ -472,6 +501,7 @@ async function submitElements() {
     });
     setWindow(result.window, {
       feedback: { uid: current.uid, feedback: result.feedback },
+      focusNext: true,
     });
     const message = faceMessage(result.feedback);
     if (message) {
@@ -504,6 +534,9 @@ function renderRecognizeCard(element, current) {
   const final = feedback && !retry;
   const checkable = current.list === "history" || isLive(current);
   const attempt = current.attempt ?? 1;
+  const center = final
+    ? `<button class="next check" id="card-clear" type="button">Clear</button>`
+    : `<button class="next check" id="card-check" type="button" ${state.rChoice && checkable ? "" : "disabled"}>Check <span class="r-attempt">(${attempt}/2)</span></button>`;
   const chosenId =
     feedback?.kind === "recognize"
       ? feedback.result.chosen?.species_id
@@ -576,26 +609,18 @@ function renderRecognizeCard(element, current) {
         <div class="${hintClass}">${hint}</div>
       </div>
     </div>
-    <div class="card-foot">
-      ${
-        final
-          ? `<button class="next" id="r-next" type="button" ${canNext() ? "" : "disabled"}>Next <span class="arrow">→</span></button>`
-          : `<button class="next" id="r-check" type="button" ${state.rChoice && checkable ? "" : "disabled"}>Check <span class="r-attempt">(${attempt}/2)</span></button>`
-      }
-      <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
-        <span class="arrow">←</span> Previous
-      </button>
-    </div>`;
+    ${cardFoot({ center })}`;
   if (final) {
-    $("#r-next").addEventListener("click", () => advanceFocus(1));
+    $("#card-clear").addEventListener("click", clearCheckedCard);
   } else {
     for (const button of element.querySelectorAll(".r-option")) {
       button.addEventListener("click", () =>
         selectRecognizeOption(button, element),
       );
     }
-    $("#r-check").addEventListener("click", submitRecognize);
+    $("#card-check").addEventListener("click", submitRecognize);
   }
+  $("#next").addEventListener("click", () => advanceFocus(1));
   $("#prev").addEventListener("click", () => advanceFocus(-1));
 }
 
@@ -605,7 +630,7 @@ function selectRecognizeOption(button, element) {
     const selected = other === button;
     other.classList.toggle("is-selected", selected);
   }
-  const check = $("#r-check");
+  const check = $("#card-check");
   if (check) {
     check.disabled = !state.rChoice;
   }
@@ -632,6 +657,7 @@ async function submitRecognize() {
     });
     setWindow(result.window, {
       feedback: { uid: current.uid, feedback: result.feedback },
+      focusNext: result.feedback?.kind !== "retry",
     });
   } catch (error) {
     showStatus(error.message);
@@ -891,6 +917,9 @@ function renderConstructCard(element, current) {
   const checkable = current.list === "history" || isLive(current);
   const active = checkable && !final;
   const attempt = current.attempt ?? 1;
+  const center = final
+    ? `<button class="next check" id="card-clear" type="button">Clear</button>`
+    : `<button class="next check" id="card-check" type="button" ${complete && checkable ? "" : "disabled"}>Check <span class="c-attempt">(${attempt}/2)</span></button>`;
 
   const topLine =
     firstValues && (retry || final)
@@ -990,22 +1019,13 @@ function renderConstructCard(element, current) {
         <div class="${statusClass}" aria-live="polite">${status}</div>
       </div>
     </div>
-    <div class="card-foot">
-      ${
-        final
-          ? `<button class="next" id="c-next" type="button" ${canNext() ? "" : "disabled"}>Next <span class="arrow">→</span></button>`
-          : `<button class="next" id="c-check" type="button" ${complete && checkable ? "" : "disabled"}>Check <span class="c-attempt">(${attempt}/2)</span></button>`
-      }
-      <button class="prev" id="prev" type="button" ${canPrev() ? "" : "disabled"}>
-        <span class="arrow">←</span> Previous
-      </button>
-    </div>`;
+    ${cardFoot({ center })}`;
 
   if (final) {
-    $("#c-next").addEventListener("click", () => advanceFocus(1));
+    $("#card-clear").addEventListener("click", clearCheckedCard);
   } else {
     const scaffold = element.querySelector(".c-scaffold");
-    $("#c-check").addEventListener("click", submitConstruct);
+    $("#card-check").addEventListener("click", submitConstruct);
     scaffold.addEventListener("click", (event) => {
       const slot = event.target.closest(".c-slot");
       if (!slot) {
@@ -1073,6 +1093,7 @@ function renderConstructCard(element, current) {
       scaffold.focus({ preventScroll: true });
     }
   }
+  $("#next").addEventListener("click", () => advanceFocus(1));
   $("#prev").addEventListener("click", () => advanceFocus(-1));
 }
 
@@ -1108,21 +1129,12 @@ async function submitConstruct() {
     setWindow(result.window, {
       feedback: { uid: current.uid, feedback: result.feedback },
       cFirstAttempt: nextFirst,
+      focusNext: result.feedback?.kind !== "retry",
     });
   } catch (error) {
     constructSubmitting = false;
     showStatus(error.message);
   }
-}
-
-/* Thin functional face for F. It carries content and submits the real Worker
- * answer shape; the designed F face follows later. */
-function faceTitle(type) {
-  return `<h2>${escapeHtml(CARD_NAMES[type] ?? type)}</h2>`;
-}
-
-function latinInput(name, label) {
-  return `<p><label>${escapeHtml(label)} <input name="${name}" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false"></label></p>`;
 }
 
 function faceMessage(feedback) {
@@ -1145,58 +1157,284 @@ function faceMessage(feedback) {
   return "";
 }
 
-function renderFace(element, type, current) {
-  const view = current.card;
-  const form = `
-    <p class="he">${escapeHtml(view.hebrew ?? "")}</p>
-    <form id="face-form">
-      ${latinInput("response", "Latin name")}
-      <p><button type="submit">Check</button></p>
-    </form>`;
-  element.innerHTML = `${faceTitle(type)}${form}`;
-  $("#face-form").addEventListener("submit", submitFace);
-  const input = element.querySelector('input[name="response"]');
-  if (input) {
-    if (typeof current.draft === "string") {
-      input.value = current.draft;
+/* F card: the final test, typed as one line. Three fixed rows hold the first
+ * wrong, the input and the correct answer; the Worker owns grading and retry.
+ * Check accepts any non-empty answer, including an incomplete one. */
+/* Align the attempt against the expected spelling with a longest-common-
+ * subsequence diff. A single missing/extra letter must not mark the whole
+ * shifted tail. */
+function alignChars(attempt, expected) {
+  const left = Array.from(String(attempt ?? ""));
+  const right = Array.from(String(expected ?? ""));
+  const rows = Array.from({ length: left.length + 1 }, () =>
+    new Array(right.length + 1).fill(0),
+  );
+  for (let i = 1; i <= left.length; i += 1) {
+    for (let j = 1; j <= right.length; j += 1) {
+      rows[i][j] =
+        left[i - 1].toLowerCase() === right[j - 1].toLowerCase()
+          ? rows[i - 1][j - 1] + 1
+          : Math.max(rows[i - 1][j], rows[i][j - 1]);
     }
-    input.focus();
   }
+
+  const attemptParts = [];
+  const expectedParts = [];
+  let i = left.length;
+  let j = right.length;
+  while (i > 0 || j > 0) {
+    if (
+      i > 0 &&
+      j > 0 &&
+      left[i - 1].toLowerCase() === right[j - 1].toLowerCase()
+    ) {
+      attemptParts.push({ char: left[i - 1], marked: false });
+      expectedParts.push({ char: right[j - 1], marked: false });
+      i -= 1;
+      j -= 1;
+    } else if (j > 0 && (i === 0 || rows[i][j - 1] >= rows[i - 1][j])) {
+      expectedParts.push({ char: right[j - 1], marked: true });
+      j -= 1;
+    } else {
+      attemptParts.push({ char: left[i - 1], marked: true });
+      i -= 1;
+    }
+  }
+  attemptParts.reverse();
+  expectedParts.reverse();
+  return { attemptParts, expectedParts };
 }
 
-async function submitFace(event) {
-  event.preventDefault();
-  const current = focusEntry();
-  if (!current) {
-    return;
-  }
-  const form = event.currentTarget;
-  const body = { card_uid: current.uid, action: "answer" };
-  const response = form.elements.namedItem("response").value.trim();
-  if (!response) {
-    showStatus("Type the Latin name.");
-    return;
-  }
-  body.response = response;
+function renderDiffParts(parts, kind) {
+  return parts
+    .map(({ char, marked }) =>
+      marked && !/\s/.test(char)
+        ? `<span class="f-letter ${kind}">${escapeHtml(char)}</span>`
+        : escapeHtml(char),
+    )
+    .join("");
+}
 
+function produceDiff(attempt, expected) {
+  const { attemptParts, expectedParts } = alignChars(attempt, expected);
+  return {
+    attempt: renderDiffParts(attemptParts, "is-wrong"),
+    expected: renderDiffParts(expectedParts, "is-correct"),
+  };
+}
+
+function produceLine(text, className, { html = null } = {}) {
+  return (
+    `<div class="f-line ${className}">` +
+    `<span class="f-name ltr">${html ?? escapeHtml(text)}</span></div>`
+  );
+}
+
+function produceEmptyLine(position) {
+  return `<div class="f-line is-empty f-line--${position}"></div>`;
+}
+
+let produceSubmitting = false;
+
+function renderProduceCard(element, current) {
+  if (state.fUid !== current.uid) {
+    state.fUid = current.uid;
+    state.fText =
+      typeof current.draft === "string" ? current.draft : "";
+  }
+  const view = current.card;
+  const feedback = feedbackFor(current.uid);
+  const retry = feedback?.kind === "retry";
+  const final = Boolean(feedback && !retry);
+  const result = feedback?.kind === "latin" ? feedback.result : null;
+  const nearDiff =
+    result?.outcome === "near_miss"
+      ? produceDiff(result.response, result.expected)
+      : null;
+  const checkable = current.list === "history" || isLive(current);
+  const active = checkable && !final;
+  const attempt = current.attempt ?? 1;
+  const first = state.fFirstAttempt;
+  const center = final
+    ? `<button class="next check" id="card-clear" type="button">Clear</button>`
+    : `<button class="next check" id="card-check" type="button" ${String(state.fText ?? "").trim() && checkable ? "" : "disabled"}>Check <span class="f-attempt">(${attempt}/2)</span></button>`;
+
+  const topLine =
+    first && (retry || final)
+      ? produceLine(
+          first,
+          `is-wrong f-line--top${retry ? " is-enter-up" : ""}`,
+        )
+      : produceEmptyLine("top");
+  let middleLine;
+  if (!feedback || retry) {
+    middleLine = `
+      <div class="f-line is-active f-line--middle">
+        <input class="f-input ltr" id="f-input" name="response" type="text"
+          dir="ltr" autocomplete="off" autocapitalize="none"
+          spellcheck="false" placeholder="Latin name"
+          aria-label="Latin name" value="${escapeHtml(state.fText)}">
+      </div>`;
+  } else if (result.outcome === "correct") {
+    middleLine = produceLine(result.expected, "is-correct f-line--middle");
+  } else if (result.outcome === "near_miss") {
+    middleLine = produceLine(
+      result.response,
+      "is-near f-line--middle",
+      { html: nearDiff.attempt },
+    );
+  } else {
+    middleLine = produceLine(result.response, "is-wrong f-line--middle");
+  }
+  let bottomLine = produceEmptyLine("bottom");
+  if (result && (result.outcome === "near_miss" || result.outcome === "wrong")) {
+    bottomLine = produceLine(
+      result.expected,
+      `${
+        result.outcome === "near_miss"
+          ? "is-near-correct"
+          : "is-correct"
+      } f-line--bottom is-enter-down`,
+      result.outcome === "near_miss"
+        ? { html: nearDiff.expected }
+        : {},
+    );
+  }
+
+  let status = "";
+  let statusClass = "f-status";
+  if (retry) {
+    status =
+      `<span class="he">לא בדיוק — נסו שוב.</span><span class="sep">·</span>` +
+      `<span class="ltr">Not quite — try again.</span>`;
+  } else if (result?.outcome === "correct") {
+    statusClass += " is-correct";
+    status = `<span class="he">נכון</span><span class="sep">·</span><span class="ltr">Correct</span>`;
+  } else if (result?.outcome === "near_miss") {
+    status =
+      `<span class="he">כמעט — האיות מוצג.</span><span class="sep">·</span>` +
+      `<span class="ltr">Almost — the spelling is shown.</span>`;
+  } else if (result) {
+    status =
+      `<span class="he">לא בדיוק — השם הנכון מוצג.</span><span class="sep">·</span>` +
+      `<span class="ltr">Not quite — the correct name is shown.</span>`;
+  }
+
+  element.innerHTML = `
+    <div class="card-head">
+      <div class="title-he-wrap"><span class="type-mark"></span><span class="card-title-he he">מבחן</span></div>
+      <span class="card-title-en">Test</span>
+    </div>
+    <div class="family-row">
+      <span class="fam-he he">${escapeHtml(view.family_he ?? "")}</span>
+      <span class="factline">${escapeHtml(factline(view))}</span>
+      <span class="fam-en ltr">${escapeHtml(view.family ?? "")}</span>
+    </div>
+    <div class="card-main-f">
+      <figure class="sticker">
+        <div class="plate">${illustration(view.species_id, view.english ?? view.hebrew)}</div>
+      </figure>
+      <div class="content">
+        <div class="f-prompt">
+          <span class="f-hebrew he">${escapeHtml(view.hebrew ?? current.hebrew ?? "")}</span>
+          <span class="f-english ltr">${escapeHtml(view.english ?? "")}</span>
+        </div>
+        <div class="ecard-instruction">
+          <span class="he">הקלידו את השם הלטיני</span>
+          <span class="sep">·</span>
+          <span class="ltr">Type the Latin name</span>
+        </div>
+        <div class="f-answer">
+          ${topLine}
+          ${middleLine}
+          ${bottomLine}
+        </div>
+        <div class="${statusClass}" aria-live="polite">${status}</div>
+      </div>
+    </div>
+    ${cardFoot({ center })}`;
+
+  if (final) {
+    $("#card-clear").addEventListener("click", clearCheckedCard);
+  } else {
+    const input = $("#f-input");
+    const check = $("#card-check");
+    const sync = () => {
+      state.fText = input.value;
+      if (check) {
+        check.disabled = !checkable || !input.value.trim();
+      }
+    };
+    input.addEventListener("input", sync);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        if (input.value.trim()) {
+          submitProduce();
+        }
+      }
+    });
+    $("#card-check").addEventListener("click", submitProduce);
+    sync();
+    if (active) {
+      input.focus({ preventScroll: true });
+    }
+  }
+  $("#next").addEventListener("click", () => advanceFocus(1));
+  $("#prev").addEventListener("click", () => advanceFocus(-1));
+}
+
+async function submitProduce() {
+  const current = focusEntry();
+  if (!current || current.type !== "F" || produceSubmitting) {
+    return;
+  }
+  const feedback = feedbackFor(current.uid);
+  if (feedback && feedback.kind !== "retry") {
+    return;
+  }
+  const input = $("#f-input");
+  const response = input ? input.value.trim() : String(state.fText).trim();
+  if (!response) {
+    return;
+  }
+  const first = state.fFirstAttempt;
+  produceSubmitting = true;
   clearStatus();
   try {
-    const result = await api(sessionPath("check"), { method: "POST", body });
+    const result = await api(sessionPath("check"), {
+      method: "POST",
+      body: {
+        card_uid: current.uid,
+        action: "answer",
+        response,
+      },
+    });
+    const nextFirst =
+      result.feedback?.kind === "retry"
+        ? result.feedback.response ?? response
+        : first;
+    produceSubmitting = false;
     setWindow(result.window, {
       feedback: { uid: current.uid, feedback: result.feedback },
+      fFirstAttempt: nextFirst,
+      focusNext: result.feedback?.kind !== "retry",
     });
-    const message = faceMessage(result.feedback);
-    if (message) {
-      showStatus(message);
-    }
   } catch (error) {
+    produceSubmitting = false;
     showStatus(error.message);
   }
 }
 
 function setWindow(
   window,
-  { feedback = null, shift = 0, cFirstAttempt = null } = {},
+  {
+    feedback = null,
+    shift = 0,
+    cFirstAttempt = null,
+    fFirstAttempt = null,
+    focusNext = false,
+  } = {},
 ) {
   const focus = window.focus ?? null;
   const retryFeedback = focus?.pending_retry?.feedback ?? null;
@@ -1215,7 +1453,14 @@ function setWindow(
   state.cCaret = 0;
   state.cFirstAttempt =
     cFirstAttempt ?? retryFeedback?.response ?? null;
+  state.fUid = null;
+  state.fText = "";
+  state.fFirstAttempt =
+    fFirstAttempt ?? retryFeedback?.response ?? null;
   renderSession({ shift });
+  if (focusNext) {
+    focusNextIfAvailable();
+  }
 }
 
 function currentDraft(current) {
@@ -1237,10 +1482,8 @@ function currentDraft(current) {
     return constructAnswer(constructLayout(current.card));
   }
   if (current.type === "F") {
-    const input = $("#face-form")?.querySelector(
-      'input[name="response"]',
-    );
-    const text = input ? input.value.trim() : "";
+    const input = $("#f-input");
+    const text = input ? input.value.trim() : String(state.fText).trim();
     return text || null;
   }
   return null;

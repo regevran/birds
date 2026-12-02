@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Upload the generated bird illustrations to the progress bucket.
+"""Deploy the generated bird illustrations to the progress bucket.
 
 Reads the images written by ``build_web_illustrations.py`` and puts each one
 at ``media/illustrations/<version>/<species_id>.webp``. The Worker serves the
 same keys publicly through ``/media/...``; the bucket itself stays private.
 
 Targets are the local wrangler emulation or the deployed bucket. Objects are
-small and stable, so the tool uploads every file each run instead of trying to
+small and stable, so the tool deploys every file each run instead of trying to
 guess remote state; reruns are idempotent.
 
 Local wrangler writes share a single state database and fail under parallel
-processes, so local uploads are sequential by default. Remote uploads are
-parallel.
+processes, so local deployments are sequential by default. Remote deployments
+are parallel.
 """
 
 from __future__ import annotations
@@ -49,12 +49,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--jobs",
         type=int,
         default=None,
-        help="parallel uploads (default: 1 local, 6 remote)",
+        help="parallel deployments (default: 1 local, 6 remote)",
     )
     return parser.parse_args(argv)
 
 
-def upload(key: str, path: Path, bucket: str, target: str) -> None:
+def deploy(key: str, path: Path, bucket: str, target: str) -> None:
     command = [
         "npx",
         "wrangler",
@@ -78,7 +78,7 @@ def upload(key: str, path: Path, bucket: str, target: str) -> None:
     )
     if result.returncode:
         detail = (result.stderr or result.stdout).strip().splitlines()
-        raise RuntimeError(detail[-1] if detail else f"upload failed: {key}")
+        raise RuntimeError(detail[-1] if detail else f"deploy failed: {key}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -86,12 +86,12 @@ def main(argv: list[str] | None = None) -> int:
     directory = args.dir
     if not directory.is_dir():
         raise SystemExit(
-            f"upload_web_illustrations: {directory} is missing; run "
+            f"deploy_web_illustrations: {directory} is missing; run "
             "learn-web-illustrations first"
         )
     files = sorted(directory.glob("*.webp"))
     if not files:
-        raise SystemExit(f"upload_web_illustrations: no images in {directory}")
+        raise SystemExit(f"deploy_web_illustrations: no images in {directory}")
 
     jobs = args.jobs
     if jobs is None:
@@ -105,10 +105,10 @@ def main(argv: list[str] | None = None) -> int:
 
     def put(path: Path) -> None:
         key = f"media/illustrations/{version}/{path.name}"
-        upload(key, path, args.bucket, args.target)
+        deploy(key, path, args.bucket, args.target)
 
     print(
-        f"upload_web_illustrations: {total} images to {args.target} "
+        f"deploy_web_illustrations: {total} images to {args.target} "
         f"bucket {args.bucket} ({jobs} job{'s' if jobs != 1 else ''})"
     )
     with ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
                 with lock:
                     done += 1
                     if done % 25 == 0 or done == total:
-                        print(f"upload_web_illustrations: {done}/{total}", flush=True)
+                        print(f"deploy_web_illustrations: {done}/{total}", flush=True)
             except Exception as exc:  # noqa: BLE001 - report per image
                 with lock:
                     errors.append(f"{path.name}: {exc}")
@@ -129,9 +129,9 @@ def main(argv: list[str] | None = None) -> int:
         for error in errors[:10]:
             print(error, file=sys.stderr)
         raise SystemExit(
-            f"upload_web_illustrations: {len(errors)} uploads failed"
+            f"deploy_web_illustrations: {len(errors)} deployments failed"
         )
-    print(f"upload_web_illustrations: uploaded {done} images ({args.target})")
+    print(f"deploy_web_illustrations: deployed {done} images ({args.target})")
     return 0
 
 

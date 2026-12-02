@@ -4,7 +4,7 @@
 ``learn/web/illustrations.json`` pins one source sticker per dataset species
 (CC BY 4.0, see its ``source`` block). This tool downloads those stickers from
 the pinned jsDelivr commit, resizes them to the configured longest side and
-writes WebP copies under the disposable build tree, ready for the media upload
+writes WebP copies under the disposable build tree, ready for media deployment
 targets. The images are not committed and are not part of the static client
 tree; the Worker serves them from R2.
 

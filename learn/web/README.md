@@ -5,10 +5,10 @@ by configuration, no offline mode, no sample data.
 
 ## Local run
 
-1. Local Worker: `cmake --build build --target learn-worker-dev` (or
+1. Local Worker: `cmake --build build --target learn-worker-serve` (or
    `cd learn/cloudflare && npx wrangler dev`). It listens on `:8787`, uses the
-   local `.dev.vars`, and reads `users.json` from the local R2 emulation; stage
-   it with `cmake --build build --target learn-worker-users-upload`.
+   local `.dev.vars`, and reads `users.json` from the local R2 emulation; deploy
+   it with `cmake --build build --target learn-worker-users-deploy-local`.
 2. Token: `cmake --build build --target learn-web-token`. It signs a local
    token with `.dev.vars` (`AUTH_SECRET`, no password needed) and writes
    `build/web/dev-login.html`; open `http://localhost:8001/dev-login.html` to
@@ -22,7 +22,7 @@ by configuration, no offline mode, no sample data.
    `http://localhost:8787`). The local Worker's `ALLOWED_ORIGINS` must include
    `http://localhost:8001` (see `.dev.vars.example`).
 5. Illustrations: `cmake --build build --target learn-web-illustrations` then
-   `cmake --build build --target learn-web-illustrations-upload-local`. The
+   `cmake --build build --target learn-web-illustrations-deploy-local`. The
    client loads them from `<birds-api>/media/illustrations/<version>/...`; the
    `meta[name="birds-media-version"]` tag must match `asset_version` in
    `illustrations.json`.

@@ -61,17 +61,27 @@ in the canonical files; superseded drafts are in git history.
   pinned CC BY 4.0 source, resized to 512 px WebP and served by a public
   Worker route. The footer carries one linked credit line.
 - Scope: the browser has L, search, session creation and the session drawer,
-  the Worker-owned window timeline, redo, the designed L/E/R/C faces and a thin
-  F form; E/R/C/F face design is complete, F implementation remains.
-  Non-session series are future work. The Python CLI targets the removed
-  session routes and is intentionally broken until a later pass; its per-card
-  commands and card runs are removed.
+  the Worker-owned window timeline, redo and the designed L/E/R/C/F faces.
+  On F, Check accepts non-empty incomplete text; an empty input leaves Check
+  disabled. Non-session series are future work. The Python CLI targets the
+  removed session routes and is intentionally broken until a later pass; its
+  per-card commands and card runs are removed.
 - Card faces are bilingual (Hebrew-major, English-minor), share the L/E
   identity block and the R/C/F prompt block, and keep a fixed frame and
-  illustration plate; F is מבחן / Test. The card foot mirrors the timeline
-  navigation. Details: `learn-ui.md`. The palette stays provisional until the
-  flow is implemented.
+  illustration plate; F is מבחן / Test. The card foot separates navigation
+  from answering: Previous, Check/Clear, Next; Next is the same advance as the
+  timeline arrow, and after a final check Clear resets the card in place for a
+  redo without changing the history result. Details: `learn-ui.md`. The
+  palette stays provisional until the flow is implemented.
 - Client and Worker share one version; deploy together.
+
+## Build
+
+- CMake verbs: `build` produces an artifact, `serve` runs a local server and
+  `deploy` publishes. `deploy-local` / `deploy-remote` distinguish the local
+  R2 emulation from the deployed bucket. Worker code has no local deploy:
+  `learn-worker-serve` is the local runtime and `learn-worker-deploy` is
+  remote-only. `learn-worker-build` writes the Worker bundle to `build/worker`.
 
 ## Storage and accounts
 

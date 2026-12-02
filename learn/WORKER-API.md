@@ -13,7 +13,7 @@ repeating routes or payloads. The design rationale is in
 ## Run the Worker locally
 
 Local development uses wrangler's local R2 emulation, which is separate from
-the deployed bucket. Do not add `--remote` to the local upload.
+the deployed bucket. Do not add `--remote` to the local deployment.
 
 ```sh
 cd learn/cloudflare
@@ -22,10 +22,10 @@ cd learn/cloudflare
 test -f .dev.vars || cp .dev.vars.example .dev.vars
 
 # Once: make the provisioned accounts visible to the local Worker.
-cmake --build ../../build --target learn-worker-users-upload
+cmake --build ../../build --target learn-worker-users-deploy-local
 
 # Start the Worker.
-cmake --build ../../build --target learn-worker-dev
+cmake --build ../../build --target learn-worker-serve
 ```
 
 The server is at `http://127.0.0.1:8787`. If `users.json` does not exist yet,
@@ -35,14 +35,14 @@ create an account first:
 python3 ../tools/provision_user.py <username>
 ```
 
-then repeat the upload target. `users.json` is generated; the Worker reads the
-copy in R2, so the repository file is only the upload input.
+then repeat the deployment target. `users.json` is generated; the Worker reads
+the copy in R2, so the repository file is only the deployment input.
 
 The deployed bucket is updated separately, and only after the Worker that
 understands the current file format is deployed:
 
 ```sh
-cmake --build ../../build --target learn-worker-users-deploy
+cmake --build ../../build --target learn-worker-users-deploy-remote
 ```
 
 ## Get a token
@@ -202,8 +202,8 @@ regenerated set under a new version busts browser caches.
 
 Images are generated, not committed: `learn-web-illustrations` fetches the
 pinned CC BY 4.0 source and writes the files under `build/media/`, and
-`learn-web-illustrations-upload-local` / `learn-web-illustrations-upload-remote` put them
-in the local or deployed bucket. Credit and modification notes are in
+`learn-web-illustrations-deploy-local` / `learn-web-illustrations-deploy-remote`
+put them in the local or deployed bucket. Credit and modification notes are in
 `learn/web/ATTRIBUTION.md`.
 
 ## Login
@@ -854,7 +854,7 @@ on the card type:
 | E | `species_id`, `latin`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `rows[]`; each row has `element_id`, `latin_forms[]`, `theme`, `options[]`, `option_glosses[]` (English, aligned with `options`) |
 | R | `species_id`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `options[]`; each option has `latin`, `species_id` |
 | C | `species_id`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories`, `genus_parts[]`, `epithet_parts[]`; each part has `hebrew`, `english`, `first_letter`, `length` |
-| F | `species_id`, `family`, `hebrew` |
+| F | `species_id`, `english`, `hebrew`, `family`, `family_he`, `order`, `status`, `status_categories` |
 
 L is a learning card and intentionally shows the full name. R options and E
 choices contain the correct value among distractors, but do not mark it. No

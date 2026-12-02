@@ -23,9 +23,9 @@ through the Worker in `cloudflare/`. The design is in
   local quickstart.
 - `CLI-USAGE.md` — full text-client usage, commands, practice flow and keys.
 - `tools/provision_user.py` — adds an account to the Worker's `users.json`.
-- `tools/build_web_illustrations.py` and `upload_web_illustrations.py` —
-  generate and upload the pinned CC BY 4.0 bird images (`web/illustrations.json`,
-  `web/ATTRIBUTION.md`).
+- `tools/build_web_illustrations.py` and `deploy_web_illustrations.py` —
+  generate and deploy the pinned CC BY 4.0 bird images
+  (`web/illustrations.json`, `web/ATTRIBUTION.md`).
 
 There is no `learn/build` or `learn/out`: all build artifacts go to the
 top-level disposable `build/`, and the trainer runs from `learn/src`. There is
@@ -42,11 +42,11 @@ plus the meanings of a bird's etymology parts; results show the matching
 element and text and list the matching element entries. Search and sessions
 require a stored login and a reachable Worker. The CLI session flow still
 targets the removed session routes and is out of date until its window-API
-pass. The browser client has the L/E/R cards, search, session creation and
-drawer, the Worker-owned window timeline, redo, per-card drafts, the designed
-C card and a thin F form; the F face and the reader are next. V cards, hints and non-session
-series are deferred. There are 99 Python tests (three live Worker tests skip
-unless configured) and 112 Worker tests.
+pass. The browser client has the designed L/E/R/C/F cards, search, session
+creation and drawer, the Worker-owned window timeline, redo and per-card
+drafts; the reader is next. V cards, hints and non-session series are
+deferred. There are 99 Python tests (three live Worker tests skip unless
+configured) and 112 Worker tests.
 
 ## Progress Worker
 
@@ -58,8 +58,9 @@ See `cloudflare/README.md` for setup and `WORKER-API.md` for the endpoint
 contract.
 
 ```sh
+cmake --build build --target learn-worker-build
 cmake --build build --target learn-worker-test
-cmake --build build --target learn-worker-dev
+cmake --build build --target learn-worker-serve
 cmake --build build --target learn-worker-deploy
 ```
 
@@ -123,7 +124,7 @@ against a local `wrangler dev` and a local account; they write under a random
 `probe/` prefix in that account's own space:
 
 ```sh
-cmake --build build --target learn-worker-dev   # in another terminal
+cmake --build build --target learn-worker-serve   # in another terminal
 
 BIRDS_TEST_SERVER=http://127.0.0.1:8787 \
 BIRDS_TEST_USER=ran BIRDS_TEST_PASSWORD=... \

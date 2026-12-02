@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add or replace a user in the Worker's ``users.json``.
 
-The file is written locally; upload it to the private R2 bucket afterwards.
+The file is written locally; deploy it to the private R2 bucket afterwards.
 Passwords are hashed with PBKDF2-HMAC-SHA256 (1,000 iterations by default),
 matching the Worker's WebCrypto verification.
 """
@@ -98,9 +98,9 @@ def main(argv: list[str] | None = None) -> int:
     os.chmod(args.file, 0o600)
 
     print(f"Added {args.username!r} to {args.file}")
-    print("Upload the generated file with one of:")
-    print("  cmake --build build --target learn-worker-users-upload")
-    print("  cmake --build build --target learn-worker-users-deploy")
+    print("Deploy the generated file with one of:")
+    print("  cmake --build build --target learn-worker-users-deploy-local")
+    print("  cmake --build build --target learn-worker-users-deploy-remote")
     return 0
 
 

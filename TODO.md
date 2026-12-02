@@ -11,9 +11,9 @@
 ## Worker
 
 [x] Deploy the progress Worker - [details](.ai/learn-cloudflare.md)
-[ ] Deploy the v2 Worker and upload the v2 `users.json` with `learn-worker-users-deploy` (needs a remote login; remote sessions were wiped on 2026-11-30)
+[ ] Deploy the v2 Worker and deploy the v2 `users.json` with `learn-worker-users-deploy-remote` (needs a remote login; remote sessions were wiped on 2026-11-30)
 [x] C card view: fixed-head fields and English part glosses (E and R already carried them)
-[ ] F card view: fixed-head fields (C and E/R now carry them)
+[x] F card view: fixed-head fields and English prompt (C and E/R carry them too)
 [x] Remove the stateless card API (`/app/cards*`) and the CLI per-card commands and card runs
 [x] Worker-owned attempt mechanics: one session `pending_retry` record, fresh history retries, no client-sent attempt
 [x] Persist partial answers as per-card drafts; send them with `advance`, restore on return, clear on `check`
@@ -28,10 +28,10 @@
 [x] Worker-owned window navigation: `check` keeps the checked card as the centre; `advance` slides the window; no client cursor
 [x] Look-ahead timeline: 3 before + fixed lens + 3 after, collapse to icon
 [x] Design the E/R/C/F card faces (thin functional forms exist)
-[ ] Implement the designed card faces in the client - L, E, R, C done; F next
+[x] Implement the designed card faces in the client - L, E, R, C, F done
 [x] Session drawer
 [ ] Split the search box result - add elements-parts to the right-bottom area
-[ ] Keep Check pressable when the typed answer is incomplete (C scaffold and F line); allow partial submissions
+[ ] Keep Check pressable when the typed answer is incomplete (C scaffold; F now accepts non-empty incomplete text)
 [x] Wire the search actions: Session creation
 [-] Non-session series from search results (single card through the whole list; replaces card runs)
 [-] Revisit create-or-switch for sessions - [details](.ai/learn-ui.md#open-questions)

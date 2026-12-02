@@ -93,8 +93,11 @@
 .gloss-chip:disabled { cursor: default; }
 
 .ecard .card-foot { justify-content: space-between; }
+.ecard-center {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
 .ecard-score {
-  direction: ltr;
+  direction: ltr; white-space: nowrap;
   font-family: var(--font-chrome); font-size: 9px; letter-spacing: .08em;
   text-transform: uppercase; color: var(--text-muted);
 }

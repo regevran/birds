@@ -4,8 +4,8 @@
 # Targets:
 #   learn-web-build          stage the client files in build/web
 #   learn-web-illustrations        fetch and resize the images into build/media
-#   learn-web-illustrations-upload-local upload them to the local R2 emulation
-#   learn-web-illustrations-upload-remote upload them to the deployed bucket
+#   learn-web-illustrations-deploy-local deploy them to the local R2 emulation
+#   learn-web-illustrations-deploy-remote deploy them to the deployed bucket
 #   learn-web-token                mint a local dev token into build/web/dev-login.html
 #   learn-web-serve          stage and serve them on http://localhost:8001
 
@@ -41,19 +41,19 @@ add_custom_target(learn-web-illustrations
     USES_TERMINAL
     VERBATIM)
 
-add_custom_target(learn-web-illustrations-upload-local
+add_custom_target(learn-web-illustrations-deploy-local
     COMMAND "${Python3_EXECUTABLE}"
-        "${BIRDS_ROOT}/learn/tools/upload_web_illustrations.py" --local
+        "${BIRDS_ROOT}/learn/tools/deploy_web_illustrations.py" --local
     DEPENDS learn-web-illustrations
-    COMMENT "Uploading bird illustrations to the local R2 emulation"
+    COMMENT "Deploying bird illustrations to the local R2 emulation"
     USES_TERMINAL
     VERBATIM)
 
-add_custom_target(learn-web-illustrations-upload-remote
+add_custom_target(learn-web-illustrations-deploy-remote
     COMMAND "${Python3_EXECUTABLE}"
-        "${BIRDS_ROOT}/learn/tools/upload_web_illustrations.py" --remote
+        "${BIRDS_ROOT}/learn/tools/deploy_web_illustrations.py" --remote
     DEPENDS learn-web-illustrations
-    COMMENT "Uploading bird illustrations to the deployed bucket"
+    COMMENT "Deploying bird illustrations to the deployed bucket"
     USES_TERMINAL
     VERBATIM)
 

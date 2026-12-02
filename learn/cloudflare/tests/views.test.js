@@ -142,13 +142,18 @@ test("C view exposes the fixed head and split/unsplit clues", () => {
   ]);
 });
 
-test("F view has only the Hebrew prompt", () => {
+test("F view has the fixed head and the unaided prompt", () => {
   const produce = view("acrocephalus-agricola", "F");
   assert.deepEqual(produce, {
     card_type: "F",
     species_id: "acrocephalus-agricola",
-    family: "Acrocephalidae",
+    english: "Paddyfield warbler",
     hebrew: "קנית אורז",
+    family: "Acrocephalidae",
+    family_he: "קניתיים",
+    order: "Passeriformes",
+    status: "A",
+    status_categories: ["accidental"],
   });
   assert.throws(() => view("butorides-striata", "F"), ViewError);
 });

@@ -6,9 +6,12 @@
 #   learn-test-live     run live Worker tests (requires BIRDS_TEST_* env)
 #   learn-run           run the interactive text client
 #   learn-worker-data   generate the Worker's bundled dataset module
+#   learn-worker-build  generate the Worker bundle under build/worker
 #   learn-worker-test   run the Worker tests with Node's built-in runner
-#   learn-worker-dev    run the Worker locally with wrangler
+#   learn-worker-serve  run the Worker locally with wrangler
 #   learn-worker-deploy deploy the Worker with wrangler
+#   learn-worker-users-deploy-local   put users.json in the local R2 emulation
+#   learn-worker-users-deploy-remote  put users.json in the deployed bucket
 
 set(LEARN_SRC "${BIRDS_LEARN_SRC}")
 set(LEARN_CLOUDFLARE "${BIRDS_ROOT}/learn/cloudflare")
@@ -27,6 +30,15 @@ add_custom_target(learn-worker-data
         "${BIRDS_DATA_OUT}/israel_birds_final.json"
         "${BIRDS_DATA_OUT}/etymology.json"
     COMMENT "Generating the Worker dataset module"
+    VERBATIM)
+
+add_custom_target(learn-worker-build
+    COMMAND "${CMAKE_COMMAND}" -E rm -rf "${BIRDS_BUILD}/worker"
+    COMMAND npx wrangler deploy --dry-run --outdir "${BIRDS_BUILD}/worker"
+    WORKING_DIRECTORY "${LEARN_CLOUDFLARE}"
+    DEPENDS learn-worker-data
+    COMMENT "Building the progress Worker bundle in ${BIRDS_BUILD}/worker"
+    USES_TERMINAL
     VERBATIM)
 
 find_program(NODE_EXECUTABLE node)
@@ -82,37 +94,36 @@ else()
         VERBATIM)
 endif()
 
-add_custom_target(learn-worker-dev
+add_custom_target(learn-worker-serve
     COMMAND npx wrangler dev
     WORKING_DIRECTORY "${LEARN_CLOUDFLARE}"
-    COMMENT "Running the progress Worker locally"
+    DEPENDS learn-worker-build
+    COMMENT "Serving the progress Worker locally"
     USES_TERMINAL
     VERBATIM)
 
 add_custom_target(learn-worker-deploy
     COMMAND npx wrangler deploy
     WORKING_DIRECTORY "${LEARN_CLOUDFLARE}"
+    DEPENDS learn-worker-build
     COMMENT "Deploying the progress Worker"
     USES_TERMINAL
     VERBATIM)
 
-add_custom_target(learn-worker-users-upload
+add_custom_target(learn-worker-users-deploy-local
     COMMAND npx wrangler r2 object put birds-progress/users.json
         --file users.json --content-type application/json
     WORKING_DIRECTORY "${LEARN_CLOUDFLARE}"
-    COMMENT "Uploading users.json to the local R2 emulation"
+    COMMENT "Deploying users.json to the local R2 emulation"
     USES_TERMINAL
     VERBATIM)
 
-add_custom_target(learn-worker-users-deploy
+add_custom_target(learn-worker-users-deploy-remote
     COMMAND npx wrangler r2 object put birds-progress/users.json
         --file users.json --content-type application/json --remote
     WORKING_DIRECTORY "${LEARN_CLOUDFLARE}"
-    COMMENT "Uploading users.json to the deployed bucket (deploy the Worker first)"
+    COMMENT "Deploying users.json to the deployed bucket (deploy the Worker first)"
     USES_TERMINAL
     VERBATIM)
-
-add_dependencies(learn-worker-dev learn-worker-data)
-add_dependencies(learn-worker-deploy learn-worker-data)
 
 add_subdirectory(web)

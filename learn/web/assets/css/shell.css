@@ -122,7 +122,14 @@ body {
 .theme { font-family: var(--font-chrome); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
 .part-row .he { font-size: 15px; }
 
-.card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 12px; }
+.card-foot {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  direction: ltr; margin-top: auto; padding-top: 12px;
+}
+.foot-slot { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.foot-slot--start { grid-column: 1; justify-self: start; }
+.foot-slot--center { grid-column: 2; justify-self: center; }
+.foot-slot--end { grid-column: 3; justify-self: end; }
 .bridge { display: flex; align-items: center; gap: 8px; font-family: var(--font-chrome); font-size: 10px; letter-spacing: .04em; color: var(--text-muted); }
 .bridge .ltr { font-family: var(--font-name); font-size: 14px; color: var(--text); }
 .bridge .arrow { opacity: .6; }

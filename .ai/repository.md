@@ -49,22 +49,25 @@ cmake --build build --target book-build
 cmake --build build --target book-one-file
 cmake --build build --target book-install
 cmake --build build --target learn-test
+cmake --build build --target learn-worker-build
 cmake --build build --target learn-worker-test
+cmake --build build --target learn-worker-serve
+cmake --build build --target learn-worker-deploy
+cmake --build build --target learn-worker-users-deploy-local
+cmake --build build --target learn-worker-users-deploy-remote
 cmake --build build --target learn-run
 cmake --build build --target learn-web-build
 cmake --build build --target learn-web-illustrations
-cmake --build build --target learn-web-illustrations-upload-local
-cmake --build build --target learn-web-illustrations-upload-remote
+cmake --build build --target learn-web-illustrations-deploy-local
+cmake --build build --target learn-web-illustrations-deploy-remote
 cmake --build build --target learn-web-token
 cmake --build build --target learn-web-serve
-cmake --build build --target learn-worker-users-upload
-cmake --build build --target learn-worker-users-deploy
 ```
 
 Workflows: `cmake --workflow --preset data|book`; help:
 `cmake --build --preset help`. CMake is the only build interface.
 
-## Status (2026-11-26)
+## Status (2026-12-02)
 
 - **Book:** builds and installs; specification in `book-reference.md`.
 - **Worker:** implemented locally; 112 Node tests. The deployed Worker
@@ -73,12 +76,11 @@ Workflows: `cmake --workflow --preset data|book`; help:
 - **Python CLI:** 99 tests (3 live Worker tests skip unless configured). It
   targets the removed session routes and is intentionally broken until a later
   pass; the per-card commands and card runs are removed.
-- **Browser:** shell, L/E/R/C cards, search results/panel, session creation and
-  the session drawer, Worker-owned window timeline (check/advance), redo,
-  per-card drafts across E/R/C/F, the designed L/E/R/C faces and a thin F form.
-  Card-face design is complete; faces are being implemented (L, E, R, C done).
-  Pending: F implementation, settings, reader and non-session series.
-- **Illustrations:** 565/565 generated and uploaded to local and remote R2.
+- **Browser:** shell, L/E/R/C/F cards, search results/panel, session creation
+  and the session drawer, Worker-owned window timeline (check/advance), redo,
+  per-card drafts across E/R/C/F. Card-face design is complete and all faces
+  are implemented. Pending: settings, reader and non-session series.
+- **Illustrations:** 565/565 generated and deployed to local and remote R2.
   The public media route is in the new Worker, so remote serving waits for the
   deployment.
 - Work: `TODO.md`.

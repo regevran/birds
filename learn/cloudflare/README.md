@@ -47,17 +47,17 @@ to that user's prefix; the client never names a user in a request path.
    ```
 
    `users.json` is generated; do not hand-edit it. The Worker reads the copy
-   in R2, so the file is only a staging input for the upload command.
+   in R2, so the file is only a staging input for the deploy command.
 
-3. Upload the users file to the intended R2. Wrangler defaults to the local
-   emulation; use the deploy target for the real bucket:
+3. Deploy the users file to the intended R2. Wrangler defaults to the local
+   emulation; use the remote target for the real bucket:
 
    ```sh
-   cmake --build build --target learn-worker-users-upload   # local .wrangler
-   cmake --build build --target learn-worker-users-deploy   # remote, --remote
+   cmake --build build --target learn-worker-users-deploy-local   # local .wrangler
+   cmake --build build --target learn-worker-users-deploy-remote  # remote, --remote
    ```
 
-   Deploy the Worker before uploading a new-format file to the remote bucket.
+   Deploy the Worker before deploying a new-format file to the remote bucket.
 
 4. Set the token-signing secret. Use a long random value:
 
@@ -102,7 +102,7 @@ in [Run the Worker locally](../WORKER-API.md#run-the-worker-locally) and
 [Get a token](../WORKER-API.md#get-a-token).
 
 ```sh
-cmake --build build --target learn-worker-dev
+cmake --build build --target learn-worker-serve
 # or: cd learn/cloudflare && npx wrangler dev
 ```
 
@@ -120,13 +120,13 @@ writes them under `build/media/`. The Worker serves them publicly at
 
 ```sh
 cmake --build build --target learn-web-illustrations         # generate
-cmake --build build --target learn-web-illustrations-upload-local  # local R2
-cmake --build build --target learn-web-illustrations-upload-remote  # deployed bucket
+cmake --build build --target learn-web-illustrations-deploy-local  # local R2
+cmake --build build --target learn-web-illustrations-deploy-remote  # deployed bucket
 ```
 
-The local upload runs one wrangler process at a time (about nine minutes for
-the full set) because wrangler's local R2 state fails under parallel writers;
-the remote upload is parallel. When the source tool or processing changes,
+The local deployment runs one wrangler process at a time (about nine minutes
+for the full set) because wrangler's local R2 state fails under parallel
+writers; the remote deployment is parallel. When the source tool or processing changes,
 bump `asset_version` in `../web/illustrations.json`; the version is part of the
 public path, so browsers keep cached images until the path changes.
 Attribution: `../web/ATTRIBUTION.md`.
@@ -160,7 +160,7 @@ the R2 methods the Worker uses (`get`, `put` with `onlyIf`, `delete`, `list`).
 They cover path traversal, token signing/expiry, user isolation, revisions,
 CORS, the body cap, search, card views, grading and the session API. The
 integration tests that drive a running Worker over HTTP come with the Python
-client and run against a local `learn-worker-dev` instance.
+client and run against a local `learn-worker-serve` instance.
 
 ## Operational notes
 
