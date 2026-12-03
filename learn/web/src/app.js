@@ -256,7 +256,7 @@ async function submitLogin(event) {
     });
     localStorage.setItem(TOKEN_KEY, result.token);
     hideLogin();
-    await startSession();
+    await startSession({ showGuide: true });
   } catch (failure) {
     error.textContent = failure.message;
     button.disabled = false;
@@ -2562,10 +2562,13 @@ function closeDrawer() {
 }
 
 /* The guide is rendered from learn/USER-MANUAL.md at build time and fetched
- * the first time it is opened. */
+ * the first time it is opened. It also opens automatically right after a
+ * successful login, for newcomers; `auto` lets closing it continue on the
+ * card. */
 let guideHtml = null;
+let guideAutoOpened = false;
 
-async function openGuide() {
+async function openGuide({ auto = false } = {}) {
   if (state.guideOpen) {
     return;
   }
@@ -2573,6 +2576,7 @@ async function openGuide() {
     closeDrawer();
   }
   state.guideOpen = true;
+  guideAutoOpened = auto;
   $("#guide-scrim").hidden = false;
   $("#guide-dialog").hidden = false;
   $(".app").inert = true;
@@ -2606,10 +2610,19 @@ function closeGuide() {
   if (!state.guideOpen) {
     return;
   }
+  const auto = guideAutoOpened;
   state.guideOpen = false;
+  guideAutoOpened = false;
   $("#guide-scrim").hidden = true;
   $("#guide-dialog").hidden = true;
   $(".app").inert = false;
+  if (auto) {
+    const next = $("#next");
+    if (next && !next.disabled) {
+      next.focus({ preventScroll: true });
+      return;
+    }
+  }
   const opener = $("#guide-open");
   if (opener) {
     opener.focus({ preventScroll: true });
@@ -2696,8 +2709,9 @@ async function loadSession() {
 }
 
 /* Pick the stored session, or the protected default, and load its current
- * card. Shared by the initial boot and a successful login. */
-async function startSession() {
+ * card. Shared by the initial boot and a successful login; only the login
+ * asks for the guide. */
+async function startSession({ showGuide = false } = {}) {
   setUser(tokenUsername());
   try {
     const { sessions } = await api("/app/sessions");
@@ -2713,6 +2727,9 @@ async function startSession() {
     localStorage.setItem(SESSION_KEY, state.sessionId);
     await loadSession();
     hideLogin();
+    if (showGuide) {
+      await openGuide({ auto: true });
+    }
   } catch (error) {
     if (error.status !== 401) {
       showStatus(error.message);

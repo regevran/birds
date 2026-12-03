@@ -73,6 +73,10 @@ mocks in `learn/design/`. Type colours are provisional.
 - `Guide` at the end of the user block, after Sign out, opens a centred,
   scrollable modal with the user manual. The X, the scrim and Escape close it;
   focus returns to `Guide`. Opening it closes the session drawer.
+- The guide also opens automatically immediately after a successful login.
+  It does not reopen on a reload with a stored token or on a session switch.
+  Closing an auto-opened guide returns focus to Next when it is enabled,
+  otherwise to `Guide`; a guide opened from the button returns to the button.
 - The manual is the single source: `learn-web-build` renders
   `learn/USER-MANUAL.md` to `build/web/user-guide.html`, and the client fetches
   that fragment the first time the guide is opened. The renderer covers

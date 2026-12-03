@@ -21,7 +21,8 @@ by configuration, no offline mode, no sample data.
 3. Serve: `cmake --build build --target learn-web-serve`; it stages `build/web`
    and serves `http://localhost:8001` with `Cache-Control: no-store`, so a
    reload always picks up restaged files. The stage also renders
-   `build/web/user-guide.html` from `../USER-MANUAL.md` for the Guide modal.
+   `build/web/user-guide.html` from `../USER-MANUAL.md` for the Guide modal,
+   which opens automatically just after login and closes with Esc.
 4. API base: `learn-web-build` sets the `meta[name="birds-api"]` tag from
    `BIRDS_WEB_API` (default `http://localhost:8787`). The local Worker's
    `ALLOWED_ORIGINS` must include `http://localhost:8001` (see
