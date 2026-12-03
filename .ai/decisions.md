@@ -86,6 +86,10 @@ in the canonical files; superseded drafts are in git history.
 - The browser guide is generated from `learn/USER-MANUAL.md` by
   `learn/tools/build_user_guide.py` during `learn-web-build`; the manual stays
   the single source and the client fetches the fragment on first open.
+- GitHub Pages publishes `build/site/web` from `.github/workflows/pages.yml`
+  via `cmake --workflow --preset site`; that preset builds a separate
+  `build/site` tree with `BIRDS_WEB_API` set to the deployed Worker. Local
+  builds keep the localhost API and are unaffected.
 - CMake verbs: `build` produces an artifact, `serve` runs a local server and
   `deploy` publishes. `deploy-local` / `deploy-remote` distinguish the local
   R2 emulation from the deployed bucket. Worker code has no local deploy:

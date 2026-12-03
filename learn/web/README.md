@@ -22,14 +22,33 @@ by configuration, no offline mode, no sample data.
    and serves `http://localhost:8001` with `Cache-Control: no-store`, so a
    reload always picks up restaged files. The stage also renders
    `build/web/user-guide.html` from `../USER-MANUAL.md` for the Guide modal.
-4. API base: the `meta[name="birds-api"]` tag in `index.html` (default
-   `http://localhost:8787`). The local Worker's `ALLOWED_ORIGINS` must include
-   `http://localhost:8001` (see `.dev.vars.example`).
+4. API base: `learn-web-build` sets the `meta[name="birds-api"]` tag from
+   `BIRDS_WEB_API` (default `http://localhost:8787`). The local Worker's
+   `ALLOWED_ORIGINS` must include `http://localhost:8001` (see
+   `.dev.vars.example`).
 5. Illustrations: `cmake --build build --target learn-web-illustrations` then
    `cmake --build build --target learn-web-illustrations-deploy-local`. The
    client loads them from `<birds-api>/media/illustrations/<version>/...`; the
    `meta[name="birds-media-version"]` tag must match `asset_version` in
    `illustrations.json`.
+
+## GitHub Pages
+
+The client is published at `https://regevran.github.io/birds/` by
+`.github/workflows/pages.yml` on a push to `main` (or a manual dispatch). The
+workflow runs `cmake --workflow --preset site`, which configures a separate
+`build/site` tree with
+`BIRDS_WEB_API=https://birds-progress.regevran.workers.dev`, stages
+`build/site/web`, tests the guide renderer, removes any local `dev-login.html`
+and uploads the result as the Pages artifact.
+
+Pages must use **GitHub Actions** as its source. The deployed Worker allows the
+`https://regevran.github.io` origin. To rehearse the production staging locally:
+
+```sh
+cmake --workflow --preset site
+# artifact: build/site/web
+```
 
 ## Scope
 

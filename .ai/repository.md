@@ -62,6 +62,7 @@ cmake --build build --target learn-web-illustrations-deploy-local
 cmake --build build --target learn-web-illustrations-deploy-remote
 cmake --build build --target learn-web-token
 cmake --build build --target learn-web-serve
+cmake --workflow --preset site        # GitHub Pages artifact: build/site/web
 ```
 
 Workflows: `cmake --workflow --preset data|book`; help:

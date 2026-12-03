@@ -2,7 +2,7 @@
 # remains the only data path (local or remote by the page's meta tag).
 #
 # Targets:
-#   learn-web-build          stage the client files and render the user guide
+#   learn-web-build          stage the client, set the Worker URL, render the guide
 #   learn-web-illustrations        fetch and resize the images into build/media
 #   learn-web-illustrations-deploy-local deploy them to the local R2 emulation
 #   learn-web-illustrations-deploy-remote deploy them to the deployed bucket
@@ -13,8 +13,11 @@ set(WEB_SRC "${CMAKE_CURRENT_SOURCE_DIR}")
 set(WEB_OUT "${CMAKE_BINARY_DIR}/web")
 set(WEB_PORT 8001)
 set(BIRDS_DEV_USER "ran" CACHE STRING "Account used by learn-web-token")
+set(BIRDS_WEB_API "http://localhost:8787"
+    CACHE STRING "Worker base URL embedded in the staged client")
 set(USER_GUIDE "${BIRDS_ROOT}/learn/USER-MANUAL.md")
 set(USER_GUIDE_TOOL "${BIRDS_ROOT}/learn/tools/build_user_guide.py")
+set(WEB_API_TOOL "${BIRDS_ROOT}/learn/tools/set_web_api.py")
 
 file(GLOB_RECURSE WEB_FILES CONFIGURE_DEPENDS
     "${WEB_SRC}/index.html"
@@ -28,9 +31,11 @@ add_custom_target(learn-web-build
         "${WEB_OUT}/index.html" "${WEB_OUT}/src" "${WEB_OUT}/assets"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${WEB_OUT}"
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${WEB_SRC}" "${WEB_OUT}"
+    COMMAND "${Python3_EXECUTABLE}" "${WEB_API_TOOL}"
+        --file "${WEB_OUT}/index.html" --base "${BIRDS_WEB_API}"
     COMMAND "${Python3_EXECUTABLE}" "${USER_GUIDE_TOOL}"
         --source "${USER_GUIDE}" --out "${WEB_OUT}/user-guide.html"
-    DEPENDS ${WEB_FILES} "${USER_GUIDE}" "${USER_GUIDE_TOOL}"
+    DEPENDS ${WEB_FILES} "${USER_GUIDE}" "${USER_GUIDE_TOOL}" "${WEB_API_TOOL}"
     COMMENT "Staging the browser client in ${WEB_OUT}"
     VERBATIM)
 

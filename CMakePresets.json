@@ -23,6 +23,16 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "site",
+      "displayName": "Ninja (GitHub Pages)",
+      "inherits": "default",
+      "binaryDir": "${sourceDir}/build/site",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BIRDS_WEB_API": "https://birds-progress.regevran.workers.dev"
+      }
     }
   ],
   "buildPresets": [
@@ -69,6 +79,11 @@
       "name": "learn-run",
       "configurePreset": "default",
       "targets": ["learn-run"]
+    },
+    {
+      "name": "site",
+      "configurePreset": "site",
+      "targets": ["learn-web-build"]
     }
   ],
   "workflowPresets": [
@@ -109,6 +124,20 @@
         {
           "type": "build",
           "name": "book-install"
+        }
+      ]
+    },
+    {
+      "name": "site",
+      "displayName": "Site: build the GitHub Pages client",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "site"
+        },
+        {
+          "type": "build",
+          "name": "site"
         }
       ]
     }

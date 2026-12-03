@@ -226,6 +226,10 @@ Valid token → the selected session's current card. No token, or a token the
 Worker rejects, → the login screen. Non-session series will not be restored
 after reload or tab close.
 
+The public client is `https://regevran.github.io/birds/`, published from
+`build/site/web` by `.github/workflows/pages.yml`; its API base is the deployed
+Worker.
+
 ## Open
 
 - Non-session series from search results; create-or-switch; settings; error
