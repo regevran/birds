@@ -9,12 +9,15 @@ by configuration, no offline mode, no sample data.
    `cd learn/cloudflare && npx wrangler dev`). It listens on `:8787`, uses the
    local `.dev.vars`, and reads `users.json` from the local R2 emulation; deploy
    it with `cmake --build build --target learn-worker-users-deploy-local`.
-2. Token: `cmake --build build --target learn-web-token`. It signs a local
-   token with `.dev.vars` (`AUTH_SECRET`, no password needed) and writes
+2. Sign in with an account from the local `users.json`. The browser shows the
+   login screen when no token is stored; the token is kept in
+   `localStorage['birds.token']`. The account name and `Sign out` sit in the
+   session bar at the percentage end.
+   For passwordless local work, `cmake --build build --target learn-web-token`
+   signs a token with `.dev.vars` (`AUTH_SECRET`) and writes
    `build/web/dev-login.html`; open `http://localhost:8001/dev-login.html` to
-   store it under `localStorage['birds.token']` and enter the app. The page is
-   a development credential: never deploy it. The manual login flow is in
-   `../WORKER-API.md#get-a-token`.
+   store it and enter the app. That page is a development credential: never
+   deploy it. The manual token flow is in `../WORKER-API.md#get-a-token`.
 3. Serve: `cmake --build build --target learn-web-serve`; it stages `build/web`
    and serves `http://localhost:8001` with `Cache-Control: no-store`, so a
    reload always picks up restaged files.

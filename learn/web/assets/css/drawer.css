@@ -1,11 +1,13 @@
 /* Session drawer: overlay, one open row, resizable. */
+/* The drawer and its scrim start under the session bar, so the Sessions
+ * switch stays visible and toggles the same drawer closed. */
 .drawer-scrim {
-  position: fixed; inset: 0; z-index: 50;
+  position: fixed; inset: 46px 0 0; z-index: 50;
   background: rgba(47, 39, 20, .38);
 }
 .drawer-scrim[hidden] { display: none; }
 .session-drawer {
-  position: fixed; inset: 0 auto 0 0; z-index: 51;
+  position: fixed; inset: 46px auto 0 0; z-index: 51;
   width: 420px; display: flex; flex-direction: column;
   direction: ltr; color: var(--text); background: var(--card);
   border-right: 1px solid var(--line);
@@ -129,6 +131,7 @@
 .delete-confirm { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
 
 .drawer-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 20px; border-top: 1px solid var(--hairline);
   font-family: var(--font-chrome); font-size: 9px; letter-spacing: .04em;
   color: var(--text-muted);

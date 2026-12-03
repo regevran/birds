@@ -49,7 +49,7 @@ body {
 /* Learning area */
 .learning { display: flex; flex-direction: column; min-height: 0; padding: 8px 40px 10px; gap: 10px; }
 .context {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; gap: 16px;
   height: 24px; font-family: var(--font-chrome); font-size: 10px;
   letter-spacing: .16em; text-transform: uppercase; color: var(--text-muted);
 }
@@ -58,6 +58,21 @@ body {
   text-transform: none; color: var(--text);
 }
 .progress { display: flex; align-items: center; gap: 12px; }
+.user-block {
+  display: flex; align-items: baseline; gap: 10px;
+  padding-inline-start: 16px; border-inline-start: 1px solid var(--hairline);
+}
+.user-name {
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--font-body); font-size: 13px; line-height: 1.2;
+  letter-spacing: .01em; text-transform: none; color: var(--text);
+}
+.sign-out {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font-family: var(--font-chrome); font-size: 9px; line-height: 1.2;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted);
+}
+.sign-out:hover { color: var(--ochre); text-decoration: underline; }
 .track { display: block; width: 180px; height: 4px; background: var(--track); border-radius: 2px; overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--accent); }
 .pct { font-family: var(--font-chrome); font-size: 11px; letter-spacing: .04em; color: var(--text); }

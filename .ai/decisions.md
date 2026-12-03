@@ -95,6 +95,11 @@ in the canonical files; superseded drafts are in git history.
   will live on GitHub Pages. The Worker is the single source of truth.
 - Accounts are owner-provisioned in a generated `users.json`; no signup or
   OAuth. Passwords are a speed bump over a private bucket.
+- The browser signs in by posting username/password to `/login`; the token is
+  kept in `localStorage`, never the password. A `401` returns to the login
+  screen. The session bar shows the account name and signs out beside the
+  percentage; the drawer footer offers the same action. Local development can
+  still bypass the form with the generated `dev-login.html` token.
 - Tokens are HMAC-signed; every account has one `profile` scope mapping to
   `users/<username>/`.
 - No test scope; local fixtures live in the developer's local R2.

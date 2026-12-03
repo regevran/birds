@@ -76,11 +76,11 @@ Workflows: `cmake --workflow --preset data|book`; help:
 - **Python CLI:** 99 tests (3 live Worker tests skip unless configured). It
   targets the removed session routes and is intentionally broken until a later
   pass; the per-card commands and card runs are removed.
-- **Browser:** shell, L/E/R/C/F cards, search results/panel, session creation
-  and the session drawer, Worker-owned window timeline (check/advance), redo,
-  completed-session restart, per-card drafts across E/R/C/F. Card-face design
-  is complete and all faces are implemented. Pending: settings, reader and
-  non-session series.
+- **Browser:** shell, login and sign-out, L/E/R/C/F cards, search
+  results/panel, session creation and the session drawer, Worker-owned window
+  timeline (check/advance), redo, completed-session restart, per-card drafts
+  across E/R/C/F. Card-face design is complete and all faces are implemented.
+  Pending: settings, reader and non-session series.
 - **Illustrations:** 565/565 generated and deployed to local and remote R2.
   The public media route is in the new Worker, so remote serving waits for the
   deployment.

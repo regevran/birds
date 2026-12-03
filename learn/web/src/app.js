@@ -9,6 +9,37 @@ const MEDIA_VERSION =
 const TOKEN_KEY = "birds.token";
 const SESSION_KEY = "birds.session";
 const DRAWER_SORT_KEY = "birds.drawerSort";
+/* The login card is framed: a row above, a row below, three on each side. */
+const LOGIN_BIRDS = {
+  top: [
+    ["upupa-epops", "Upupa epops"],
+    ["merops-apiaster", "Merops apiaster"],
+    ["halcyon-smyrnensis", "Halcyon smyrnensis"],
+    ["alcedo-atthis", "Alcedo atthis"],
+  ],
+  left: [
+    ["coracias-garrulus", "Coracias garrulus"],
+    ["athene-noctua", "Athene noctua"],
+    ["alectoris-chukar", "Alectoris chukar"],
+  ],
+  right: [
+    ["pycnonotus-xanthopygos", "Pycnonotus xanthopygos"],
+    ["motacilla-alba", "Motacilla alba"],
+    ["turdus-merula", "Turdus merula"],
+  ],
+  bottom: [
+    ["passer-domesticus", "Passer domesticus"],
+    ["acridotheres-tristis", "Acridotheres tristis"],
+    ["ceryle-rudis", "Ceryle rudis"],
+    ["egretta-garzetta", "Egretta garzetta"],
+  ],
+};
+const LOGIN_BIRD_CONTAINERS = {
+  top: "#login-birds-top",
+  left: "#login-birds-left",
+  right: "#login-birds-right",
+  bottom: "#login-birds-bottom",
+};
 
 const state = {
   sessionId: null,
@@ -57,10 +88,37 @@ function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
 
-async function api(path, { method = "GET", body } = {}) {
+/* The signed token carries the account name in its payload; the name is only
+ * displayed, never trusted for authorization. */
+function tokenUsername() {
+  const token = getToken();
+  if (!token) {
+    return "";
+  }
+  try {
+    const encoded = token.split(".")[0]
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const padded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded));
+    return typeof payload.u === "string" ? payload.u : "";
+  } catch {
+    return "";
+  }
+}
+
+function setUser(name) {
+  const element = $("#user-name");
+  if (element) {
+    element.textContent = name || "";
+    element.title = name || "";
+  }
+}
+
+async function api(path, { method = "GET", body, auth = true } = {}) {
   const headers = {};
   const token = getToken();
-  if (token) {
+  if (auth && token) {
     headers.Authorization = `Bearer ${token}`;
   }
   if (body !== undefined) {
@@ -84,15 +142,124 @@ async function api(path, { method = "GET", body } = {}) {
     const error = new Error(data?.message || `HTTP ${response.status}`);
     error.status = response.status;
     error.code = data?.error;
+    if (response.status === 401 && auth) {
+      handleUnauthorized();
+    }
     throw error;
   }
   return data;
 }
 
 function showStatus(message) {
+  if (document.body.classList.contains("is-login")) {
+    return;
+  }
   const element = $("#status");
   element.textContent = message;
   element.classList.add("visible");
+}
+
+function showLogin(message = "") {
+  renderLoginBirds();
+  document.body.classList.add("is-login");
+  const screen = $("#login-screen");
+  if (screen) {
+    screen.hidden = false;
+  }
+  const error = $("#login-error");
+  if (error) {
+    error.textContent = message;
+  }
+  const submit = $("#login-submit");
+  if (submit) {
+    submit.disabled = false;
+  }
+  const username = $("#login-username");
+  const password = $("#login-password");
+  if (password) {
+    password.value = "";
+  }
+  if (username?.value) {
+    password?.focus();
+  } else {
+    username?.focus();
+  }
+}
+
+function hideLogin() {
+  document.body.classList.remove("is-login");
+  const screen = $("#login-screen");
+  if (screen) {
+    screen.hidden = true;
+  }
+  const error = $("#login-error");
+  if (error) {
+    error.textContent = "";
+  }
+  const password = $("#login-password");
+  if (password) {
+    password.value = "";
+  }
+  const submit = $("#login-submit");
+  if (submit) {
+    submit.disabled = false;
+  }
+}
+
+function handleUnauthorized() {
+  localStorage.removeItem(TOKEN_KEY);
+  state.window = null;
+  state.feedback = null;
+  setUser("");
+  if (state.drawerOpen) {
+    closeDrawer();
+  }
+  showLogin("Your session expired. Sign in again.");
+}
+
+async function submitLogin(event) {
+  event.preventDefault();
+  const usernameInput = $("#login-username");
+  const passwordInput = $("#login-password");
+  const button = $("#login-submit");
+  const error = $("#login-error");
+  const username = usernameInput.value.trim();
+  const password = passwordInput.value;
+  if (!username || !password) {
+    error.textContent = "Username and password are required.";
+    (username ? passwordInput : usernameInput).focus();
+    return;
+  }
+  button.disabled = true;
+  error.textContent = "";
+  try {
+    const result = await api("/login", {
+      method: "POST",
+      body: { username, password },
+      auth: false,
+    });
+    localStorage.setItem(TOKEN_KEY, result.token);
+    hideLogin();
+    await startSession();
+  } catch (failure) {
+    error.textContent = failure.message;
+    button.disabled = false;
+    passwordInput.select();
+  }
+}
+
+function signOut() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(SESSION_KEY);
+  state.sessionId = null;
+  state.window = null;
+  state.feedback = null;
+  state.sessions = [];
+  setUser("");
+  if (state.drawerOpen) {
+    closeDrawer();
+  }
+  showLogin("Signed out.");
 }
 
 function clearStatus() {
@@ -126,7 +293,53 @@ function groupParts(parts, latin) {
   return groups;
 }
 
-function illustration(speciesId, alt) {
+/* Decorative frame of birds on the login screen; the names are shown above
+ * them, and a failed image simply drops out. Rendered once, when the login
+ * screen is first needed, so a signed-in load fetches none of it. */
+let loginBirdsRendered = false;
+
+function renderLoginBirds() {
+  if (loginBirdsRendered) {
+    return;
+  }
+  const rendered = [];
+  for (const [group, birds] of Object.entries(LOGIN_BIRDS)) {
+    const container = $(LOGIN_BIRD_CONTAINERS[group]);
+    if (!container) {
+      continue;
+    }
+    container.innerHTML = birds
+      .map(
+        ([speciesId, latin]) => `
+          <figure class="login-bird">
+            <figcaption>${escapeHtml(latin)}</figcaption>
+            ${illustration(speciesId, "", { eager: true })}
+          </figure>`,
+      )
+      .join("");
+    rendered.push(container);
+  }
+  if (rendered.length === 0) {
+    return;
+  }
+  loginBirdsRendered = true;
+  for (const img of rendered.flatMap((container) =>
+    [...container.querySelectorAll("img")],
+  )) {
+    img.addEventListener(
+      "error",
+      () => {
+        const figure = img.closest(".login-bird");
+        if (figure) {
+          figure.hidden = true;
+        }
+      },
+      { once: true },
+    );
+  }
+}
+
+function illustration(speciesId, alt, { eager = false } = {}) {
   if (!speciesId) {
     return "";
   }
@@ -134,7 +347,7 @@ function illustration(speciesId, alt) {
   const src =
     `${API_BASE}/media/illustrations/${encodeURIComponent(MEDIA_VERSION)}` +
     `/${file}.webp`;
-  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async">`;
+  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="${eager ? "eager" : "lazy"}" decoding="async">`;
 }
 
 function factline(view) {
@@ -2411,6 +2624,31 @@ async function loadSession() {
   setWindow(await api(sessionPath()));
 }
 
+/* Pick the stored session, or the protected default, and load its current
+ * card. Shared by the initial boot and a successful login. */
+async function startSession() {
+  setUser(tokenUsername());
+  try {
+    const { sessions } = await api("/app/sessions");
+    const stored = localStorage.getItem(SESSION_KEY);
+    const selected =
+      sessions.find((session) => session.session_id === stored) ??
+      sessions.find((session) => session.session_id === "default") ??
+      sessions[0];
+    if (!selected) {
+      throw new Error("No sessions available.");
+    }
+    state.sessionId = selected.session_id;
+    localStorage.setItem(SESSION_KEY, state.sessionId);
+    await loadSession();
+    hideLogin();
+  } catch (error) {
+    if (error.status !== 401) {
+      showStatus(error.message);
+    }
+  }
+}
+
 async function boot() {
   state.drawerSort = readDrawerSort();
   renderEmptySearch();
@@ -2436,6 +2674,9 @@ async function boot() {
   });
   $("#drawer-close").addEventListener("click", closeDrawer);
   $("#drawer-scrim").addEventListener("click", closeDrawer);
+  $("#login-form").addEventListener("submit", submitLogin);
+  $("#sign-out").addEventListener("click", signOut);
+  $("#drawer-sign-out").addEventListener("click", signOut);
   $("#sort-name").addEventListener("click", () => toggleDrawerSort("name"));
   $("#sort-visited").addEventListener("click", () => toggleDrawerSort("visited"));
   document.addEventListener("keydown", (event) => {
@@ -2485,25 +2726,10 @@ async function boot() {
     }, 120);
   });
   if (!getToken()) {
-    showStatus("No token. Set localStorage['birds.token'] and reload.");
+    showLogin();
     return;
   }
-  try {
-    const { sessions } = await api("/app/sessions");
-    const stored = localStorage.getItem(SESSION_KEY);
-    const selected =
-      sessions.find((session) => session.session_id === stored) ??
-      sessions.find((session) => session.session_id === "default") ??
-      sessions[0];
-    if (!selected) {
-      throw new Error("No sessions available.");
-    }
-    state.sessionId = selected.session_id;
-    localStorage.setItem(SESSION_KEY, state.sessionId);
-    await loadSession();
-  } catch (error) {
-    showStatus(error.message);
-  }
+  await startSession();
 }
 
 boot();

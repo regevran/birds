@@ -1,0 +1,116 @@
+/* Login screen: shown when there is no token or the Worker rejects one. */
+
+.login-screen {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center;
+  padding: 18px 24px 26px; background: var(--bg);
+  overflow: hidden;
+  direction: ltr; color: var(--text);
+}
+.login-screen[hidden] { display: none; }
+body.is-login .app { visibility: hidden; }
+body.is-login .session-drawer,
+body.is-login .drawer-scrim { display: none; }
+
+/* The birds frame the card: a row above, a row below, three on each side. */
+.login-scene {
+  width: 100%; max-width: 1320px;
+  display: flex; flex-direction: column; align-items: center;
+  gap: clamp(12px, 2.2vh, 26px);
+}
+.login-frame {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(90px, 170px) minmax(0, 360px) minmax(90px, 170px);
+  align-items: stretch; justify-content: center;
+  gap: clamp(18px, 5vw, 92px);
+}
+
+.login-card {
+  width: min(360px, 100%);
+  align-self: center;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 30px 30px 26px;
+  background: var(--card); border: 1px solid var(--line);
+  border-top: 3px solid var(--t-L);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.login-brand { font-family: var(--font-name); font-size: 27px; line-height: 1.1; }
+.login-intro {
+  margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted);
+}
+.login-field {
+  display: flex; flex-direction: column; gap: 5px;
+  font-family: var(--font-chrome); font-size: 9px; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.login-field input {
+  width: 100%; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--small-radius);
+  background: var(--bg); color: var(--text);
+  font-family: var(--font-body); font-size: 15px;
+  letter-spacing: 0; text-transform: none;
+}
+.login-field input:focus {
+  outline: none; border-color: var(--type, var(--ink));
+  box-shadow: inset 0 0 0 1px var(--type, var(--ink));
+}
+.login-error {
+  margin: 0; min-height: 18px;
+  font-family: var(--font-body); font-size: 12px; line-height: 1.4;
+  color: var(--ochre);
+}
+.login-submit {
+  border: 0; cursor: pointer; padding: 12px 18px;
+  border-radius: var(--small-radius);
+  background: var(--ink); color: var(--cream);
+  font-family: var(--font-chrome); font-size: 11px;
+  letter-spacing: .18em; text-transform: uppercase;
+}
+.login-submit:disabled { cursor: default; opacity: .6; }
+.login-credit {
+  margin: 0; font-family: var(--font-chrome); font-size: 9px;
+  letter-spacing: .02em; line-height: 1.5; color: var(--text-muted);
+}
+.login-credit a { color: inherit; text-underline-offset: 2px; }
+.login-credit a:hover { color: var(--text); }
+
+/* Illustrations are transparent, so every figure stands on its own bottom
+ * edge. The names sit above the birds. */
+.login-birds { pointer-events: none; }
+.login-birds--row {
+  width: 100%;
+  display: flex; align-items: flex-end; justify-content: center;
+  gap: clamp(18px, 5vw, 76px);
+}
+.login-birds--col {
+  display: flex; flex-direction: column;
+  justify-content: space-between; align-items: center;
+}
+.login-bird {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 0; margin: 0;
+}
+.login-bird figcaption {
+  max-width: 170px; text-align: center;
+  font-family: var(--font-name); font-size: 12px; line-height: 1.2;
+  color: var(--text-muted);
+}
+.login-bird img {
+  display: block; width: auto; max-width: 100%;
+  height: clamp(58px, 10vh, 96px); object-fit: contain;
+}
+.login-birds--col .login-bird img { height: clamp(62px, 11vh, 112px); }
+
+@media (max-width: 900px) {
+  .login-birds--col { display: none; }
+  .login-frame { grid-template-columns: minmax(0, 360px); gap: 0; }
+}
+@media (max-height: 720px) {
+  .login-birds--row .login-bird img { height: 66px; }
+  .login-birds--col .login-bird img { height: 72px; }
+}
+@media (max-height: 560px) {
+  .login-birds { display: none; }
+  .login-frame { grid-template-columns: minmax(0, 360px); gap: 0; }
+}

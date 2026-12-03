@@ -1,7 +1,8 @@
 # Birds trainer — user manual
 
 Learn the Latin names of Israeli birds from Hebrew.
-Sign in with your account.
+Sign in with your account. Your account name and `Sign out` are in the top bar;
+`Sign out` is also in the Sessions drawer.
 Progress is saved online. There is no timer.
 
 ## Sessions

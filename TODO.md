@@ -31,15 +31,17 @@
 [x] Implement the designed card faces in the client - L, E, R, C, F done
 [x] Session drawer
 [ ] Split the search box result - add elements-parts to the right-bottom area
-[ ] Keep Check pressable when the typed answer is incomplete (C scaffold; F now accepts non-empty incomplete text)
+[x] Keep Check pressable when the typed answer is incomplete (C scaffold; F now accepts non-empty incomplete text)
 [x] Wire the search actions: Session creation
 [-] Non-session series from search results (single card through the whole list; replaces card runs)
 [-] Revisit create-or-switch for sessions - [details](.ai/learn-ui.md#open-questions)
-[ ] Design color template. Preffered as in ../personal_portfolio
+[x] Design color template. Preffered as in ../personal_portfolio
 [x] Generate all bird illustrations from [huashu-bird-sticker](https://github.com/alchaincyf/huashu-bird-sticker) (565/565, R2)
 [x] Wire the illustrations into the client and add the footer credit
 [-] Add reader, a voice that reads the latin name (must), english (potential), hebrew (potential)
 [ ] Render the user-guide into the page
+[x] Login page
+[ ] open the session selector on load, wide enough to select a session to start with, or close and continue
 
 ## Learner Flow
 

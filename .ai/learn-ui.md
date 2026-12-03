@@ -1,10 +1,10 @@
 # Browser UI
 
-Status (2026-11-30): implemented — shell, L/E/R/C/F cards, search results and
-panel, Worker-owned window navigation over completed/current cards, session
-creation from the search, session drawer (switch/rename/delete). E/R/C/F face
-design is complete in `learn/design/`; settings, help, reader and non-session
-series remain. Desktop only.
+Status (2026-12-03): implemented — shell, login and sign-out, L/E/R/C/F cards,
+search results and panel, Worker-owned window navigation over completed/current
+cards, session creation from the search, session drawer (switch/rename/delete),
+completed-session restart. E/R/C/F face design is complete in `learn/design/`;
+settings, help, reader and non-session series remain. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.
@@ -37,13 +37,34 @@ mocks in `learn/design/`. Type colours are provisional.
 - Session bar: the session switcher at the start and the context source plus
   progress at the end. There is no separate context row; the card starts at
   the top of the learning area directly under the bar.
-- Drawer: overlay with scrim; resizable 360–880 px; sort by name or last
-  visited; one row open, the current row on opening. The open row shows
+- Drawer: overlay with scrim starting under the session bar, so the Sessions
+  switch stays visible and toggles the drawer open and closed; the X and the
+  scrim also close it. Resizable 360–880 px; sort by name or last visited; one
+  row open, the current row on opening. The open row shows
   `created from` (the Worker's `created_from`), created, last visited and
   active cap, plus `Switch to` (not on the current row), inline Rename and
   inline-confirmed Delete. `default` is protected. Deleting the selected
   session falls back to `default` and says so. Unnamed rows show the last four
   id characters; the session bar keeps the full id.
+
+## Login
+
+- Accounts are owner-provisioned; there is no signup, OAuth or password
+  recovery. With no stored token the login screen covers the app before the
+  client module runs; username and password post to `/login`, the token goes
+  to `localStorage['birds.token']`, and the session loads. Passwords are never
+  stored or logged.
+- A `401` from any Worker call clears the token, closes the drawer and returns
+  to the login screen with "Your session expired. Sign in again."; the
+  selected session is kept. The session bar shows the account name and a
+  `Sign out` action at the end beside the percentage; the drawer footer
+  repeats Sign out. Signing out clears the selected session too. The name is
+  decoded from the token for display only.
+- The login card is LTR and separate from the Hebrew-major card surface. A
+  frame of fourteen illustrations surrounds it: four above, four below and
+  three on each side, each with its Latin name above it. The bottom row sits above
+  the page edge, close under the card. The CC BY credit is repeated on the
+  login card, since the app footer is hidden.
 
 ## Card face
 
@@ -188,8 +209,9 @@ mocks in `learn/design/`. Type colours are provisional.
 
 ## Landing
 
-Valid token → the selected session's current card. Non-session series will not
-be restored after reload or tab close.
+Valid token → the selected session's current card. No token, or a token the
+Worker rejects, → the login screen. Non-session series will not be restored
+after reload or tab close.
 
 ## Open
 

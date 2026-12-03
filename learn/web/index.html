@@ -15,9 +15,47 @@
 <link rel="stylesheet" href="assets/css/card-c.css">
 <link rel="stylesheet" href="assets/css/card-f.css">
 <link rel="stylesheet" href="assets/css/drawer.css">
+<link rel="stylesheet" href="assets/css/login.css">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body class="opt-b main-b">
+<div class="login-screen" id="login-screen" hidden>
+  <div class="login-scene">
+    <div class="login-birds login-birds--row" id="login-birds-top"></div>
+    <div class="login-frame">
+      <div class="login-birds login-birds--col" id="login-birds-left"></div>
+      <form class="login-card" id="login-form" dir="ltr">
+        <div class="login-brand">Birds trainer</div>
+        <p class="login-intro">Sign in to practise the Latin names of Israeli birds.</p>
+        <label class="login-field">
+          <span>Username</span>
+          <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label class="login-field">
+          <span>Password</span>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p class="login-error" id="login-error" role="alert"></p>
+        <button class="login-submit" id="login-submit" type="submit">Sign in</button>
+        <p class="login-credit">
+          Illustrations: <a href="https://birdalbum.com/" target="_blank" rel="noopener">Bird Album</a> /
+          <a href="https://github.com/alchaincyf/huashu-bird-sticker" target="_blank" rel="noopener">huashu-bird-sticker</a>,
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+        </p>
+      </form>
+      <div class="login-birds login-birds--col" id="login-birds-right"></div>
+    </div>
+    <div class="login-birds login-birds--row" id="login-birds-bottom"></div>
+  </div>
+</div>
+<script>
+  // Show the login screen before the module runs, so an unauthenticated load
+  // never flashes the empty app. An invalid stored token is caught at boot.
+  if (!localStorage.getItem("birds.token")) {
+    document.getElementById("login-screen").hidden = false;
+    document.body.classList.add("is-login");
+  }
+</script>
 <div class="app">
 
   <header class="sessionbar">
@@ -34,6 +72,10 @@
       <div class="progress">
         <span class="track"><span class="fill" id="progress-fill"></span></span>
         <span class="pct" id="progress-pct">0%</span>
+      </div>
+      <div class="user-block">
+        <span class="user-name" id="user-name"></span>
+        <button class="sign-out" id="sign-out" type="button">Sign out</button>
       </div>
     </div>
   </header>
@@ -101,7 +143,10 @@
     <button class="sort" id="sort-visited" type="button"><span>last visited</span><span class="dir"><span data-dir="asc">↑</span><span data-dir="desc">↓</span></span></button>
   </div>
   <div class="session-list" id="drawer-list"></div>
-  <footer class="drawer-foot">new sessions are created from a search</footer>
+  <footer class="drawer-foot">
+    <span>new sessions are created from a search</span>
+    <button class="sign-out" id="drawer-sign-out" type="button">Sign out</button>
+  </footer>
 </aside>
 <script type="module" src="src/app.js"></script>
 </body>
