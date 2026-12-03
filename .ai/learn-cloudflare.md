@@ -1,8 +1,7 @@
 # Progress Worker
 
-Status: implemented locally; 116 Node tests. The deployed Worker is old: it
-predates the v2 `users.json` and the tests-scope removal. Do not upload the new
-`users.json` until a v2 Worker is deployed. The Worker provides `/fs` (scoped
+Status: implemented locally; 116 Node tests. The deployed Worker and the v2
+`users.json` are current as of 2026-12-03. The Worker provides `/fs` (scoped
 files) and `/app` (trainer). The browser uses the window API; the Python CLI
 still targets the removed session routes and is intentionally broken until a
 later pass. The stateless card API (`/app/cards`, `/app/cards/answer`,
@@ -92,7 +91,7 @@ write is `412`; the client reloads.
   Worker-owned window timeline, redo, completed-session restart and the
   designed L/E/R/C/F faces.
 - Node tests: `learn-worker-test` (116) with an in-memory R2 binding. Python:
-  99 tests; live Worker tests use local `wrangler dev` and skip without
+  107 tests; live Worker tests use local `wrangler dev` and skip without
   `BIRDS_TEST_*`.
 
 ## Deployment
@@ -106,8 +105,8 @@ write is `412`; the client reloads.
 
 The static client will be linked from the portfolio; no custom domain is
 needed. All development sessions, local and remote, were wiped on 2026-11-30;
-`default` is recreated lazily. The deployed Worker is still the old build, so
-do not practise remotely until the new Worker is deployed.
+`default` is recreated lazily. The v2 Worker and the v2 `users.json` were
+deployed on 2026-12-03; remote logins work.
 
 ## Deferred
 

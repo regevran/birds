@@ -42,11 +42,11 @@ plus the meanings of a bird's etymology parts; results show the matching
 element and text and list the matching element entries. Search and sessions
 require a stored login and a reachable Worker. The CLI session flow still
 targets the removed session routes and is out of date until its window-API
-pass. The browser client has the designed L/E/R/C/F cards, search, session
-creation and drawer, the Worker-owned window timeline, redo and per-card
-drafts; the reader is next. V cards, hints and non-session series are
-deferred. There are 99 Python tests (three live Worker tests skip unless
-configured) and 116 Worker tests.
+pass. The browser client has login, the designed L/E/R/C/F cards, search,
+session creation and drawer, the Worker-owned window timeline, redo,
+per-card drafts and the Guide modal; settings and the reader remain. V cards,
+hints and non-session series are deferred. There are 107 Python tests (three
+live Worker tests skip unless configured) and 116 Worker tests.
 
 ## Progress Worker
 

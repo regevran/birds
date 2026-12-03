@@ -9,6 +9,7 @@ const MEDIA_VERSION =
 const TOKEN_KEY = "birds.token";
 const SESSION_KEY = "birds.session";
 const DRAWER_SORT_KEY = "birds.drawerSort";
+const GUIDE_URL = "user-guide.html";
 /* The login card is framed: a row above, a row below, three on each side. */
 const LOGIN_BIRDS = {
   top: [
@@ -59,6 +60,7 @@ const state = {
   lookaheadCollapsed: false,
   sessions: [],
   drawerOpen: false,
+  guideOpen: false,
   drawerRow: null,
   drawerSort: { key: "name", dir: "asc" },
   renamingId: null,
@@ -171,6 +173,9 @@ function showStatus(message) {
 }
 
 function showLogin(message = "") {
+  if (state.guideOpen) {
+    closeGuide();
+  }
   renderLoginBirds();
   document.body.classList.add("is-login");
   const screen = $("#login-screen");
@@ -2556,6 +2561,61 @@ function closeDrawer() {
   $("#session-switch").focus();
 }
 
+/* The guide is rendered from learn/USER-MANUAL.md at build time and fetched
+ * the first time it is opened. */
+let guideHtml = null;
+
+async function openGuide() {
+  if (state.guideOpen) {
+    return;
+  }
+  if (state.drawerOpen) {
+    closeDrawer();
+  }
+  state.guideOpen = true;
+  $("#guide-scrim").hidden = false;
+  $("#guide-dialog").hidden = false;
+  $(".app").inert = true;
+  $("#guide-close").focus();
+  const body = $("#guide-body");
+  if (guideHtml === null) {
+    body.innerHTML = '<p class="guide-loading">Loading the guide…</p>';
+    try {
+      const response = await fetch(GUIDE_URL);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      guideHtml = await response.text();
+    } catch (error) {
+      if (state.guideOpen) {
+        body.innerHTML =
+          '<p class="guide-loading">Could not load the guide.</p>';
+        $("#guide-close").focus();
+      }
+      return;
+    }
+  }
+  if (!state.guideOpen) {
+    return;
+  }
+  body.innerHTML = guideHtml;
+  body.scrollTop = 0;
+}
+
+function closeGuide() {
+  if (!state.guideOpen) {
+    return;
+  }
+  state.guideOpen = false;
+  $("#guide-scrim").hidden = true;
+  $("#guide-dialog").hidden = true;
+  $(".app").inert = false;
+  const opener = $("#guide-open");
+  if (opener) {
+    opener.focus({ preventScroll: true });
+  }
+}
+
 async function switchSession(id) {
   if (id !== state.sessionId) {
     state.sessionId = id;
@@ -2685,13 +2745,23 @@ async function boot() {
   });
   $("#drawer-close").addEventListener("click", closeDrawer);
   $("#drawer-scrim").addEventListener("click", closeDrawer);
+  $("#guide-open").addEventListener("click", openGuide);
+  $("#guide-close").addEventListener("click", closeGuide);
+  $("#guide-scrim").addEventListener("click", closeGuide);
   $("#login-form").addEventListener("submit", submitLogin);
   $("#sign-out").addEventListener("click", signOut);
   $("#drawer-sign-out").addEventListener("click", signOut);
   $("#sort-name").addEventListener("click", () => toggleDrawerSort("name"));
   $("#sort-visited").addEventListener("click", () => toggleDrawerSort("visited"));
   document.addEventListener("keydown", (event) => {
-    if (!state.drawerOpen || event.key !== "Escape") {
+    if (event.key !== "Escape") {
+      return;
+    }
+    if (state.guideOpen) {
+      closeGuide();
+      return;
+    }
+    if (!state.drawerOpen) {
       return;
     }
     if (state.confirmDeleteId) {

@@ -83,6 +83,9 @@ in the canonical files; superseded drafts are in git history.
 
 ## Build
 
+- The browser guide is generated from `learn/USER-MANUAL.md` by
+  `learn/tools/build_user_guide.py` during `learn-web-build`; the manual stays
+  the single source and the client fetches the fragment on first open.
 - CMake verbs: `build` produces an artifact, `serve` runs a local server and
   `deploy` publishes. `deploy-local` / `deploy-remote` distinguish the local
   R2 emulation from the deployed bucket. Worker code has no local deploy:

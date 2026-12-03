@@ -17,7 +17,7 @@ birds/
     cloudflare/        Worker: core, /app, trainer modules, Node tests
     design/            browser UI mocks
     web/               browser client: index.html, src, assets
-    tools/             provisioning, dev token, illustrations, dev server
+    tools/             provisioning, dev token, illustrations, user guide, dev server
     USER-MANUAL.md     user-facing manual
 ```
 
@@ -67,21 +67,20 @@ cmake --build build --target learn-web-serve
 Workflows: `cmake --workflow --preset data|book`; help:
 `cmake --build --preset help`. CMake is the only build interface.
 
-## Status (2026-12-02)
+## Status (2026-12-03)
 
 - **Book:** builds and installs; specification in `book-reference.md`.
-- **Worker:** implemented locally; 116 Node tests. The deployed Worker
-  predates the v2 `users.json` and must be redeployed before the v2 accounts
-  file is uploaded.
-- **Python CLI:** 99 tests (3 live Worker tests skip unless configured). It
+- **Worker:** implemented locally; 116 Node tests. The v2 Worker and the v2
+  `users.json` are deployed (2026-12-03); remote logins work.
+- **Python CLI:** 107 tests (3 live Worker tests skip unless configured). It
   targets the removed session routes and is intentionally broken until a later
   pass; the per-card commands and card runs are removed.
 - **Browser:** shell, login and sign-out, L/E/R/C/F cards, search
   results/panel, session creation and the session drawer, Worker-owned window
   timeline (check/advance), redo, completed-session restart, per-card drafts
-  across E/R/C/F. Card-face design is complete and all faces are implemented.
-  Pending: settings, reader and non-session series.
-- **Illustrations:** 565/565 generated and deployed to local and remote R2.
-  The public media route is in the new Worker, so remote serving waits for the
-  deployment.
+  across E/R/C/F, and the Guide modal rendered from `USER-MANUAL.md`.
+  Card-face design is complete and all faces are implemented. Pending:
+  settings, reader and non-session series.
+- **Illustrations:** 565/565 generated and deployed to local and remote R2;
+  the public media route is live in the deployed Worker.
 - Work: `TODO.md`.

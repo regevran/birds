@@ -4,7 +4,7 @@ Status (2026-12-03): implemented — shell, login and sign-out, L/E/R/C/F cards,
 search results and panel, Worker-owned window navigation over completed/current
 cards, session creation from the search, session drawer (switch/rename/delete),
 completed-session restart. E/R/C/F face design is complete in `learn/design/`;
-settings, help, reader and non-session series remain. Desktop only.
+settings, reader and non-session series remain. Desktop only.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.
@@ -67,6 +67,17 @@ mocks in `learn/design/`. Type colours are provisional.
   "some mirrored"). The bottom row sits above
   the page edge, close under the card. The CC BY credit is repeated on the
   login card, since the app footer is hidden.
+
+## Guide
+
+- `Guide` at the end of the user block, after Sign out, opens a centred,
+  scrollable modal with the user manual. The X, the scrim and Escape close it;
+  focus returns to `Guide`. Opening it closes the session drawer.
+- The manual is the single source: `learn-web-build` renders
+  `learn/USER-MANUAL.md` to `build/web/user-guide.html`, and the client fetches
+  that fragment the first time the guide is opened. The renderer covers
+  headings, lists, tables, code, `**`/`_` emphasis and a small raw-tag
+  allowlist that includes `<mark>`.
 
 ## Card face
 
@@ -217,5 +228,5 @@ after reload or tab close.
 
 ## Open
 
-- Non-session series from search results; create-or-switch; settings and help;
-  error surfaces; reader; manual list building; live search vs Enter.
+- Non-session series from search results; create-or-switch; settings; error
+  surfaces; reader; manual list building; live search vs Enter.

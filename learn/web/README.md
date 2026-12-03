@@ -20,7 +20,8 @@ by configuration, no offline mode, no sample data.
    deploy it. The manual token flow is in `../WORKER-API.md#get-a-token`.
 3. Serve: `cmake --build build --target learn-web-serve`; it stages `build/web`
    and serves `http://localhost:8001` with `Cache-Control: no-store`, so a
-   reload always picks up restaged files.
+   reload always picks up restaged files. The stage also renders
+   `build/web/user-guide.html` from `../USER-MANUAL.md` for the Guide modal.
 4. API base: the `meta[name="birds-api"]` tag in `index.html` (default
    `http://localhost:8787`). The local Worker's `ALLOWED_ORIGINS` must include
    `http://localhost:8001` (see `.dev.vars.example`).

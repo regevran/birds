@@ -1,14 +1,11 @@
 # Birds trainer — user manual
 
 Learn the Latin names of Israeli birds from Hebrew.
-Sign in with your account. Your account name and `Sign out` are in the top bar;
-`Sign out` is also in the Sessions drawer.
-Progress is saved online. There is no timer.
 
 ## Sessions
 
 A session is a saved practice list.
-Sessions are created from search results.
+<mark>Sessions are created from search results.</mark>
 
 Examples:
 
@@ -16,53 +13,71 @@ Examples:
 - `warbler` — English text.
 - `Anatidae` — the family.
 - `Passeriformes` — the order.
+- `abc` — any bird whose name contains `abc`.
+
+### Default session
 
 `default` holds every bird you can practise. It cannot be renamed or deleted.
-Open `Sessions` to switch, rename or delete.
+Open `Sessions` to switch, rename or delete a session.
 
-Each bird has a fixed card order:
+## Search
 
-`L → E → R → C → F`
+Search is in the bottom half of the screen.
 
-Without name parts:
+Search by _Latin, English or Hebrew name, family, order, a part's meaning, or
+free text._
+Select a result to see the bird, its parts and its picture.
 
-`L → R → C → F`
+### Session creation
 
-Cards are added as you progress. The order never changes.
-A session is complete when every bird has finished its chain.
+Create a session from the search results:
 
-## Cards
+- Press `SESSION` near the search bar.
+- Or select a bird from the search results and then:
+    - Select an element from the parts list.
+    - Press `SESSION` under `CREATE FROM`.
+
+## Practising
+
+### Learning cards
 
 | | Card | What you do |
 |---|---|---|
-| (L) | Learn | Read the name, parts and picture. Next. |
+| (L) | Learn | Read the name, parts and picture. Then choose Next. |
 | (E) | Elements | Match each part to its meaning. |
 | (R) | Recognize | Choose the Latin name. |
 | (C) | Construct | Type the Latin name with hints. |
 | (F) | Test | Type the Latin name. |
 
 - E checks once and shows the score; Next moves on.
-- R/C/F: one retry, then the answer is shown.
+- R, C and F allow one retry; then the answer is shown.
 - A near miss shows the spelling and moves on.
 - F completes the bird.
 
-## Search
+### Learning flow
 
-Search by Latin, English or Hebrew name, family, order, or a part's meaning.
-Select a result to see the bird, its parts and its picture.
+Each **bird** has a fixed card order:
 
-`Session`: a saved session.
-One-off card runs from search results are not available yet; practice goes
-through a session.
+`L → E → R → C → F`
 
-## Practising
+If the bird's name has no parts:
 
-The large card is the current one.
-Next moves the session forward; while reviewing completed cards it moves the
-review forward. Previous steps back through completed cards.
-E shows its score on the card; Next then moves on.
-The strip shows three completed cards on each side and can move between
-completed cards and the current. Planned cards are shown but not opened.
+`L → R → C → F`
+
+Cards appear as you progress.
+A session is complete when every bird has finished its chain.
+
+The large card is the current card.
+
+### Controls
+
+- _Previous_ steps back through completed cards.
+- _Next_ moves forward once the current card has been answered.
+- _Check_ grades the current card.
+- After a final check, _Clear_ resets the card for another try.
+
+The strip below shows the last three completed cards, the current card and the
+next three planned cards.
 
 ## Progress
 

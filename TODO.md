@@ -11,7 +11,7 @@
 ## Worker
 
 [x] Deploy the progress Worker - [details](.ai/learn-cloudflare.md)
-[ ] Deploy the v2 Worker and deploy the v2 `users.json` with `learn-worker-users-deploy-remote` (needs a remote login; remote sessions were wiped on 2026-11-30)
+[x] Deploy the v2 Worker and deploy the v2 `users.json` with `learn-worker-users-deploy-remote` (needs a remote login; remote sessions were wiped on 2026-11-30)
 [x] C card view: fixed-head fields and English part glosses (E and R already carried them)
 [x] F card view: fixed-head fields and English prompt (C and E/R carry them too)
 [x] Remove the stateless card API (`/app/cards*`) and the CLI per-card commands and card runs
@@ -20,7 +20,7 @@
 
 ## CLI
 
-[ ] Migrate the Python CLI from the removed session routes to the `check`/`advance` window API
+[-] Migrate the Python CLI from the removed session routes to the `check`/`advance` window API
 
 ## Browser - [details](.ai/learn-reference.md#browser-ui-next)
 
@@ -39,9 +39,8 @@
 [x] Generate all bird illustrations from [huashu-bird-sticker](https://github.com/alchaincyf/huashu-bird-sticker) (565/565, R2)
 [x] Wire the illustrations into the client and add the footer credit
 [-] Add reader, a voice that reads the latin name (must), english (potential), hebrew (potential)
-[ ] Render the user-guide into the page
+[x] Render the user-guide into the page
 [x] Login page
-[ ] open the session selector on load, wide enough to select a session to start with, or close and continue
 
 ## Learner Flow
 
