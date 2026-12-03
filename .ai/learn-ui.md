@@ -62,7 +62,9 @@ mocks in `learn/design/`. Type colours are provisional.
   decoded from the token for display only.
 - The login card is LTR and separate from the Hebrew-major card surface. A
   frame of fourteen illustrations surrounds it: four above, four below and
-  three on each side, each with its Latin name above it. The bottom row sits above
+  three on each side, each with its Latin name above it. Seven of them are
+  mirrored horizontally for the composition (CSS only; the credit says
+  "some mirrored"). The bottom row sits above
   the page edge, close under the card. The CC BY credit is repeated on the
   login card, since the app footer is hidden.
 

@@ -100,6 +100,7 @@ body.is-login .drawer-scrim { display: none; }
   display: block; width: auto; max-width: 100%;
   height: clamp(58px, 10vh, 96px); object-fit: contain;
 }
+.login-bird.is-mirrored img { transform: scaleX(-1); }
 .login-birds--col .login-bird img { height: clamp(62px, 11vh, 112px); }
 
 @media (max-width: 900px) {

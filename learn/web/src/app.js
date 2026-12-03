@@ -40,6 +40,17 @@ const LOGIN_BIRD_CONTAINERS = {
   right: "#login-birds-right",
   bottom: "#login-birds-bottom",
 };
+/* Mirrored in the browser for the login composition. This is a display
+ * transform, not a new image; the attribution lists it as a change. */
+const LOGIN_BIRDS_MIRRORED = new Set([
+  "coracias-garrulus",
+  "athene-noctua",
+  "alectoris-chukar",
+  "upupa-epops",
+  "merops-apiaster",
+  "passer-domesticus",
+  "acridotheres-tristis",
+]);
 
 const state = {
   sessionId: null,
@@ -311,7 +322,7 @@ function renderLoginBirds() {
     container.innerHTML = birds
       .map(
         ([speciesId, latin]) => `
-          <figure class="login-bird">
+          <figure class="login-bird${LOGIN_BIRDS_MIRRORED.has(speciesId) ? " is-mirrored" : ""}">
             <figcaption>${escapeHtml(latin)}</figcaption>
             ${illustration(speciesId, "", { eager: true })}
           </figure>`,

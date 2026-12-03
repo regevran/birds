@@ -16,7 +16,11 @@ Required credit:
 
 - Licence: <https://creativecommons.org/licenses/by/4.0/>
 - Changes made here: each sticker is downscaled to 512 px on its longest side
-  and re-encoded as WebP (quality 82). Alpha transparency is preserved.
+  and re-encoded as WebP (quality 82). Alpha transparency is preserved. Seven
+  login-screen stickers (Coracias garrulus, Athene noctua, Alectoris chukar,
+  Upupa epops, Merops apiaster, Passer domesticus, Acridotheres tristis)
+  are mirrored horizontally in the browser for layout; the stored files are
+  unchanged.
 - The images are AI-generated according to the source project and are not
   expert-verified; they are used as recognition aids, not as field-guide
   references.
