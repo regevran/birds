@@ -491,6 +491,54 @@ test("a full L-E-R-C-F chain completes the session", async () => {
   assert.equal(profile.document.global_counter, 5);
 });
 
+test("a completed session can be restarted in place", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  let window = await createSession(env, token);
+  const id = sessionId(window);
+
+  while (window.focus) {
+    window = (await answer(env, token, window, answerBody(window))).window;
+  }
+  assert.equal(window.session.status, "completed");
+  assert.equal(window.session.percent_completed, 100);
+
+  const response = await appRequest(
+    env,
+    token,
+    `/app/sessions/${id}/restart`,
+    { method: "POST", body: {} },
+  );
+  assert.equal(response.status, 200);
+  const restarted = response.document;
+  assert.equal(restarted.session.session_id, id);
+  assert.equal(restarted.session.name, "Test session");
+  assert.equal(restarted.session.status, "active");
+  assert.equal(restarted.session.percent_completed, 0);
+  assert.equal(restarted.session.history_size, 0);
+  assert.equal(restarted.session.session_card_count, 0);
+  assert.equal(restarted.session.initial_pool_size, 1);
+  assert.equal(restarted.focus.type, "L");
+
+  const read = await currentWindow(env, token, restarted);
+  assert.equal(read.session.status, "active");
+  assert.equal(read.session.history_size, 0);
+});
+
+test("only a completed session can restart", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  const window = await createSession(env, token);
+  const response = await appRequest(
+    env,
+    token,
+    `/app/sessions/${sessionId(window)}/restart`,
+    { method: "POST", body: {} },
+  );
+  assert.equal(response.status, 409);
+  assert.equal(response.document.error, "session_not_completed");
+});
+
 test("a first wrong R answer is retried without consuming", async () => {
   const env = makeEnv();
   const token = await tokenFor();

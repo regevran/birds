@@ -49,7 +49,13 @@ in the canonical files; superseded drafts are in git history.
   filters match identity only.
 - Cards are independent; sessions are the current series instance. The chain
   is the session's order; other orderings and non-session series are future
-  work, not different card types.
+  work, not different card types. A completed session is restarted in place:
+  `Restart` keeps the id, name, filter and settings, rebuilds the plan with a
+  fresh seed and returns to the first card. Completed birds are therefore not
+  a permanent state: the next pass includes them again.
+- Only a completed session restarts; an active one keeps its work. A session
+  has one start and one end; repetition is always a whole-session restart,
+  never an endless queue and never a mid-pass re-pull of completed birds.
 - UI: book-like paper, Hebrew RTL with Latin/English LTR. The look-ahead is a
   fixed-centre window; completed cards dim, the live card is marked, and the
   main card follows the focus. The browser stops its arrows at the live card,

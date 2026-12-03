@@ -1,6 +1,6 @@
 # Progress Worker
 
-Status: implemented locally; 112 Node tests. The deployed Worker is old: it
+Status: implemented locally; 116 Node tests. The deployed Worker is old: it
 predates the v2 `users.json` and the tests-scope removal. Do not upload the new
 `users.json` until a v2 Worker is deployed. The Worker provides `/fs` (scoped
 files) and `/app` (trainer). The browser uses the window API; the Python CLI
@@ -51,7 +51,9 @@ attempt was just missed, with its retry feedback, or `null`) and `drafts` (a
 map of card uid to the current partial answer). Cards do not store attempts or
 drafts. Checking a card clears its draft; checking another card clears the
 retry card's draft; redo invalidation and session completion prune drafts.
-Schema v2 only; no migration.
+Restarting a completed session replaces the document with a fresh plan that
+keeps its id, name, filter, settings and creation time. Schema v2 only; no
+migration.
 
 ## Navigation
 
@@ -87,8 +89,9 @@ write is `412`; the client reloads.
   `~/.birds_trainer_state.json`. It still targets the removed session routes;
   per-card commands and card runs are gone.
 - Browser: `learn/web`, same `/app`; L, search, session creation and drawer,
-  Worker-owned window timeline, redo and the designed L/E/R/C/F faces.
-- Node tests: `learn-worker-test` (112) with an in-memory R2 binding. Python:
+  Worker-owned window timeline, redo, completed-session restart and the
+  designed L/E/R/C/F faces.
+- Node tests: `learn-worker-test` (116) with an in-memory R2 binding. Python:
   99 tests; live Worker tests use local `wrangler dev` and skip without
   `BIRDS_TEST_*`.
 

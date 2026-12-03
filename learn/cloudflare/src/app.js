@@ -22,6 +22,7 @@ import {
   createProfile,
   createSession,
   redo,
+  restartSession,
   windowView,
 } from "./trainer/scheduler.js";
 import { ViewError } from "./trainer/views.js";
@@ -284,7 +285,7 @@ async function routeApp(request, env, url, cors, identity) {
   }
 
   const match = url.pathname.match(
-    /^\/app\/sessions\/([A-Za-z0-9_-]+)(?:\/(check|advance|rename))?$/,
+    /^\/app\/sessions\/([A-Za-z0-9_-]+)(?:\/(check|advance|rename|restart))?$/,
   );
   if (!match) {
     throw new HttpError(404, "not_found", "not found");
@@ -312,6 +313,13 @@ async function routeApp(request, env, url, cors, identity) {
       throw new HttpError(405, "method_not_allowed", "method not allowed");
     }
     return await renameSession(env, identity, sessionId, request, cors);
+  }
+
+  if (action === "restart") {
+    if (method !== "POST") {
+      throw new HttpError(405, "method_not_allowed", "method not allowed");
+    }
+    return await restartSessionRequest(env, identity, sessionId, cors);
   }
 
   if (action === "check") {
@@ -569,6 +577,26 @@ async function renameSession(env, identity, sessionId, request, cors) {
     200,
     cors,
   );
+}
+
+async function restartSessionRequest(env, identity, sessionId, cors) {
+  const profile = await loadProfile(env, identity);
+  const session = await loadSession(env, identity, sessionId);
+  if (session.document.status !== "completed") {
+    throw new HttpError(
+      409,
+      "session_not_completed",
+      "only a completed session can be restarted",
+    );
+  }
+  const restarted = restartSession(catalog, profile.document, session.document);
+  await writeJsonObject(
+    env.PROGRESS,
+    sessionKey(identity, sessionId),
+    restarted,
+    session.revision,
+  );
+  return jsonResponse(windowView(catalog, profile.document, restarted), 200, cors);
 }
 
 async function deleteSession(env, identity, sessionId, cors) {

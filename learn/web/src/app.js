@@ -190,9 +190,26 @@ function canPrev() {
   return Boolean(focus && timelinePosition(focus) > 0);
 }
 
+/* The completed session is one step past its last card. The Worker already
+ * serves that terminal window (focus null, no cards), so Next simply reloads
+ * it instead of trying to advance past the end of the timeline. */
+function atSessionEnd() {
+  const session = state.window?.session;
+  const focus = focusEntry();
+  return Boolean(
+    session &&
+      session.status === "completed" &&
+      focus &&
+      timelinePosition(focus) === session.history_size - 1,
+  );
+}
+
 function canNext() {
   const focus = focusEntry();
-  return Boolean(focus && timelinePosition(focus) < currentPosition());
+  if (!focus) {
+    return false;
+  }
+  return atSessionEnd() || timelinePosition(focus) < currentPosition();
 }
 
 /* The foot keeps navigation and checking separate: Next is pure navigation
@@ -234,6 +251,29 @@ function focusNextIfAvailable() {
   }
 }
 
+/* A completed session offers one action: run the same birds again. The
+ * Worker keeps the session identity, name and filter; the card plan is new. */
+async function restartCurrentSession() {
+  const button = $("#restart");
+  if (button) {
+    button.disabled = true;
+  }
+  clearStatus();
+  try {
+    const window = await api(sessionPath("restart"), {
+      method: "POST",
+      body: {},
+    });
+    setWindow(window, { feedback: null });
+    await refreshSessions();
+  } catch (error) {
+    if (button && button.isConnected) {
+      button.disabled = false;
+    }
+    showStatus(error.message);
+  }
+}
+
 function renderSession({ shift = 0 } = {}) {
   const session = state.window?.session;
   const name = session?.name || session?.session_id || "default";
@@ -251,7 +291,12 @@ function renderCard(current) {
   if (!current) {
     element.className = "card";
     element.style.setProperty("--type", "var(--t-L)");
-    element.innerHTML = `<div class="card-empty">Session complete.</div>`;
+    element.innerHTML = `
+      <div class="card-empty">
+        <p class="card-empty-text" dir="ltr">Session complete.</p>
+        <button class="restart" id="restart" type="button">Restart</button>
+      </div>`;
+    $("#restart").addEventListener("click", restartCurrentSession);
     return;
   }
   const type = current.type;
@@ -333,6 +378,8 @@ function renderCard(current) {
     })}`;
   $("#next").addEventListener("click", learnNext);
   $("#prev").addEventListener("click", () => advanceFocus(-1));
+  /* The L card has no answer surface; Next is the only action. */
+  focusNextIfAvailable();
 }
 
 /* E card: the L frame with bilingual element rows. One choice per row; Check
@@ -1496,6 +1543,10 @@ async function advanceFocus(delta) {
   }
   clearStatus();
   try {
+    if (delta > 0 && atSessionEnd()) {
+      await loadSession();
+      return;
+    }
     const result = await api(sessionPath("advance"), {
       method: "POST",
       body: {

@@ -84,6 +84,15 @@ button:disabled { opacity: .45; cursor: default; }
   gap: 8px;
   color: var(--text-muted);
 }
+.card-empty { gap: 18px; }
+.card-empty-text { margin: 0; }
+.card-empty .restart {
+  border: 0; cursor: pointer; font-family: var(--font-chrome);
+  font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
+  padding: 12px 30px; border-radius: var(--small-radius);
+  background: var(--type); color: var(--on-type);
+}
+.card-empty .restart:disabled { cursor: default; opacity: .6; }
 .card-placeholder .ph-type {
   font-family: var(--font-chrome);
   font-size: 12px;

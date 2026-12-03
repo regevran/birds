@@ -164,6 +164,7 @@ Common status codes:
 | GET | `/app/sessions/<id>` | read the window at the current card |
 | DELETE | `/app/sessions/<id>` | delete a non-default session |
 | POST | `/app/sessions/<id>/rename` | set or clear a session name |
+| POST | `/app/sessions/<id>/restart` | rebuild a completed session's card plan |
 | POST | `/app/sessions/<id>/check` | grade one session card; return its window |
 | POST | `/app/sessions/<id>/advance` | move the window focus along the timeline |
 | POST | `/app/birds` | search birds and etymology element meanings |
@@ -628,6 +629,25 @@ session name 'morning' is taken by: 20261122-1831-3c34 'MoRnInG' (case-insensiti
 
 The `default` session cannot be renamed. The response is the window at the
 current card.
+
+### `POST /app/sessions/<id>/restart`
+
+Runs the same birds again in the same session. The id, name, filter, settings
+and creation time are kept; the card plan is rebuilt from the current catalog
+with a fresh seed, so the restart is a new pass rather than a replay. History,
+the pending pool, any retry and drafts are replaced.
+
+```sh
+curl -s -X POST "$BASE/app/sessions/20261122-1831-3c34/restart" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+Only a session with `status: "completed"` can restart; an active session
+returns `409 session_not_completed`, since restarting would discard work in
+progress. The response is the window at the new current card with
+`history_size: 0` and `percent_completed: 0`.
 
 ### `POST /app/sessions/<id>/check`
 

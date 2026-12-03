@@ -17,6 +17,7 @@ import {
   matchesFilter,
   redo,
   refill,
+  restartSession,
   windowView,
 } from "../src/trainer/scheduler.js";
 
@@ -407,6 +408,48 @@ test("F correct completes the chain without passing the bird", () => {
   assert.equal(session.history.length, 1);
   assert.equal(session.history[0].result, "correct");
   assert.equal(session.status, "completed");
+});
+
+test("a completed session restarts with the same identity and pool", () => {
+  const { profile: owner, session } = sessionFor("acrocephalus-agricola");
+  isolate(session, ["F"]);
+  consume(catalog, owner, session, "correct");
+  assert.equal(session.status, "completed");
+
+  const before = {
+    session_id: session.session_id,
+    name: session.name,
+    filter: session.filter,
+    created_at: session.created_at,
+  };
+  const restarted = restartSession(catalog, owner, session, {
+    seed: 11,
+    uid: idFactory(),
+    now: NOW,
+  });
+
+  assert.equal(restarted.session_id, before.session_id);
+  assert.equal(restarted.name, before.name);
+  assert.deepEqual(restarted.filter, before.filter);
+  assert.equal(restarted.created_at, before.created_at);
+  assert.equal(restarted.status, "active");
+  assert.equal(restarted.history.length, 0);
+  assert.equal(restarted.session_card_count, 0);
+  assert.equal(restarted.initial_pool_size, 1);
+  assert.equal(restarted.seed, 11);
+  assert.equal(restarted.queue[0].type, "L");
+  assert.equal(restarted.pending_retry, null);
+  assert.deepEqual(restarted.drafts, {});
+  assert.equal(session.status, "completed");
+});
+
+test("only a completed session can restart", () => {
+  const { profile: owner, session } = sessionFor("acrocephalus-agricola");
+  assert.equal(session.status, "active");
+  assert.throws(
+    () => restartSession(catalog, owner, session),
+    (error) => error.code === "session_not_completed",
+  );
 });
 
 test("F second wrong inserts C before F", () => {

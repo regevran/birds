@@ -70,7 +70,7 @@ Workflows: `cmake --workflow --preset data|book`; help:
 ## Status (2026-12-02)
 
 - **Book:** builds and installs; specification in `book-reference.md`.
-- **Worker:** implemented locally; 112 Node tests. The deployed Worker
+- **Worker:** implemented locally; 116 Node tests. The deployed Worker
   predates the v2 `users.json` and must be redeployed before the v2 accounts
   file is uploaded.
 - **Python CLI:** 99 tests (3 live Worker tests skip unless configured). It
@@ -78,8 +78,9 @@ Workflows: `cmake --workflow --preset data|book`; help:
   pass; the per-card commands and card runs are removed.
 - **Browser:** shell, L/E/R/C/F cards, search results/panel, session creation
   and the session drawer, Worker-owned window timeline (check/advance), redo,
-  per-card drafts across E/R/C/F. Card-face design is complete and all faces
-  are implemented. Pending: settings, reader and non-session series.
+  completed-session restart, per-card drafts across E/R/C/F. Card-face design
+  is complete and all faces are implemented. Pending: settings, reader and
+  non-session series.
 - **Illustrations:** 565/565 generated and deployed to local and remote R2.
   The public media route is in the new Worker, so remote serving waits for the
   deployment.

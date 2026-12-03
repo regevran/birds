@@ -72,7 +72,10 @@ mocks in `learn/design/`. Type colours are provisional.
   pure navigation; Next calls the same `advanceFocus(1)` as the timeline
   forward arrow and is disabled at the live card until that card is checked.
   Check never navigates. On L there is no centre action: a live L's Next still
-  checks and advances, while a completed L's Next only moves.
+  checks and advances, while a completed L's Next only moves. An L card puts
+  keyboard focus on Next, since it has no answer surface. At the last card
+  of a completed session, Next (and the timeline forward arrow) opens the
+  completed-session view — the same focus-null window a reload shows.
 - After a final E/R/C/F check the centre action becomes Clear. Clear drops the
   client feedback, answer surface, first-wrong line and attempt display and
   returns the card to a clean checkable state. The history result is unchanged,
@@ -159,6 +162,11 @@ mocks in `learn/design/`. Type colours are provisional.
 - The selected session is browser-local; switching goes to the current card.
 - Active cap comes from the session (default 7); shown, not editable.
 - Drawer sort: name and last visited, each toggling direction; `default` first.
+- A completed session replaces the card with a centred `Session complete.`
+  line and one `Restart` action. Restart rebuilds the same session in place:
+  the id, name, filter and settings stay, and the card plan starts again from
+  the current catalog. The line is LTR, so its full stop stays at the end in
+  the RTL page.
 - Completed panel (pending): name, 100%, birds learned, completed cards, last
   visited; switch, delete, new search.
 

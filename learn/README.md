@@ -46,7 +46,7 @@ pass. The browser client has the designed L/E/R/C/F cards, search, session
 creation and drawer, the Worker-owned window timeline, redo and per-card
 drafts; the reader is next. V cards, hints and non-session series are
 deferred. There are 99 Python tests (three live Worker tests skip unless
-configured) and 112 Worker tests.
+configured) and 116 Worker tests.
 
 ## Progress Worker
 

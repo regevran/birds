@@ -433,6 +433,35 @@ export function createSession(
   return session;
 }
 
+/* Begin the session's birds again from the start. The identity, filter,
+ * settings and name are kept; the card plan is rebuilt from the current
+ * catalog with a fresh seed, so a restart is a new pass over the same pool.
+ * Only a completed session can be restarted; an active one keeps its work. */
+export function restartSession(
+  catalog,
+  profile,
+  session,
+  { seed = newSeed(), uid, now = () => new Date() } = {},
+) {
+  if (session.status !== "completed") {
+    throw new SchedulerError(
+      "session_not_completed",
+      "only a completed session can be restarted",
+    );
+  }
+  const restarted = createSession(catalog, profile, {
+    name: session.name,
+    filter: session.filter,
+    settings: session.settings,
+    seed,
+    sessionId: session.session_id,
+    uid,
+    now,
+  });
+  restarted.created_at = session.created_at;
+  return restarted;
+}
+
 export function consume(
   catalog,
   profile,
