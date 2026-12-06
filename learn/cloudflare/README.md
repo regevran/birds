@@ -72,8 +72,8 @@ to that user's prefix; the client never names a user in a request path.
    # or: cd learn/cloudflare && npx wrangler deploy
    ```
 
-The Worker gets a `*.workers.dev` hostname. Put it in the Python client and the
-browser client later; the origin does not need a custom domain.
+The Worker gets a `*.workers.dev` hostname. It is set in the Python client and
+as the browser's `BIRDS_WEB_API`; the origin does not need a custom domain.
 
 ## Smoke test
 

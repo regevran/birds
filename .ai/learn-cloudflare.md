@@ -1,8 +1,8 @@
 # Progress Worker
 
-Status: implemented locally; 116 Node tests. The deployed Worker and the v2
-`users.json` are current as of 2026-12-03. The Worker provides `/fs` (scoped
-files) and `/app` (trainer). The browser uses the window API; the Python CLI
+Status: implemented; 116 Node tests. The v2 Worker and the v2 `users.json` are
+deployed (2026-12-03). The Worker provides `/fs` (scoped files) and `/app`
+(trainer). The browser uses the window API; the Python CLI
 still targets the removed session routes and is intentionally broken until a
 later pass. The stateless card API (`/app/cards`, `/app/cards/answer`,
 `/app/cards/run`) and the CLI card commands/card runs were removed; `/app/birds`
@@ -12,7 +12,7 @@ behaviour: `learn-reference.md`.
 ## Shape
 
 ```text
-GitHub Pages (planned)              Cloudflare
+GitHub Pages                        Cloudflare
   static client                     Worker ── R2 binding ──> private bucket
         │                               │                   birds-progress/
         └──── HTTPS + bearer token ─────┘
@@ -103,10 +103,9 @@ write is `412`; the client reloads.
 4. Provision, then deploy the v2 `users.json`
    (`learn-worker-users-deploy-remote`).
 
-The static client will be linked from the portfolio; no custom domain is
-needed. All development sessions, local and remote, were wiped on 2026-11-30;
-`default` is recreated lazily. The v2 Worker and the v2 `users.json` were
-deployed on 2026-12-03; remote logins work.
+The client is deployed at `https://regevran.github.io/birds/`; no custom
+domain is needed. All development sessions, local and remote, were wiped on
+2026-11-30; `default` is recreated lazily. Remote logins work.
 
 ## Deferred
 

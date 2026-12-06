@@ -32,11 +32,10 @@ in the canonical files; superseded drafts are in git history.
   protected. Documents and scheduling: `learn-reference.md`; Worker state and
   storage: `learn-cloudflare.md`.
 - History is linear. A correct redo records only; a wrong redo follows the
-  same two attempts as a live card, and only the second wrong truncates the
-  future, pours cards back and re-applies the retry. Attempt state is one
-  session-owned `pending_retry` record with the first wrong feedback; partial
-  answers are a per-card `drafts` map. `advance` may checkpoint a changed
-  draft; checking another card clears the retry and the retry card's draft.
+  same two attempts as a live card and only the second wrong truncates the
+  future. Attempt state is one session-owned `pending_retry` and partial
+  answers a per-card `drafts` map; `advance` may checkpoint a draft. Details:
+  `learn-reference.md`.
 - Navigation is Worker-owned: the client holds only the last window, not a
   cursor. Details: `learn/WORKER-API.md`, `learn-cloudflare.md`.
 - No passing/mastery table and no review levels. A correct F completes a
@@ -44,18 +43,15 @@ in the canonical files; superseded drafts are in git history.
   or queued cards; `global_counter` is the shared scheduling seed.
 - A session stores the Worker-formatted `created_from` and `active_cap`; both
   are shown read-only.
-- Sessions save progress and are the only practice series for now. Stateless
-  card views, grading and card runs were removed in November 2026; session
-  filters match identity only.
+- Sessions save progress; session filters match identity only. Stateless card
+  views, grading and card runs were removed in November 2026.
 - Cards are independent; sessions are the current series instance. The chain
   is the session's order; other orderings and non-session series are future
-  work, not different card types. A completed session is restarted in place:
-  `Restart` keeps the id, name, filter and settings, rebuilds the plan with a
-  fresh seed and returns to the first card. Completed birds are therefore not
-  a permanent state: the next pass includes them again.
-- Only a completed session restarts; an active one keeps its work. A session
-  has one start and one end; repetition is always a whole-session restart,
-  never an endless queue and never a mid-pass re-pull of completed birds.
+  work, not different card types. Repetition is always a whole-session
+  restart, never an endless queue or a mid-pass re-pull: `Restart` keeps the
+  id, name, filter and settings, rebuilds the plan with a fresh seed and
+  returns to the first card, so completed birds come back. An active session
+  keeps its work.
 - UI: book-like paper, Hebrew RTL with Latin/English LTR. The look-ahead is a
   fixed-centre window; completed cards dim, the live card is marked, and the
   main card follows the focus. The browser stops its arrows at the live card,
@@ -66,19 +62,17 @@ in the canonical files; superseded drafts are in git history.
 - Browser media: no image binaries in git. The set is generated from the
   pinned CC BY 4.0 source, resized to 512 px WebP and served by a public
   Worker route. The footer carries one linked credit line.
-- Scope: the browser has L, search, session creation and the session drawer,
-  the Worker-owned window timeline, redo and the designed L/E/R/C/F faces.
-  On F, Check accepts non-empty incomplete text; an empty input leaves Check
-  disabled. Non-session series are future work. The Python CLI targets the
-  removed session routes and is intentionally broken until a later pass; its
-  per-card commands and card runs are removed.
+- Scope: L, search, session creation and drawer, the Worker-owned window
+  timeline, redo and the designed L/E/R/C/F faces. On F, Check accepts
+  non-empty incomplete text; an empty input leaves it disabled. Non-session
+  series and the Python CLI window-API pass are future work.
 - Card faces are bilingual (Hebrew-major, English-minor), share the L/E
   identity block and the R/C/F prompt block, and keep a fixed frame and
   illustration plate; F is מבחן / Test. The card foot separates navigation
   from answering: Previous, Check/Clear, Next; Next is the same advance as the
   timeline arrow, and after a final check Clear resets the card in place for a
   redo without changing the history result. Details: `learn-ui.md`. The
-  palette stays provisional until the flow is implemented.
+  palette stays provisional.
 - Client and Worker share one version; deploy together.
 
 ## Build

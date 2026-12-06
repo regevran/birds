@@ -40,13 +40,13 @@ only inside sessions; the former stateless card API and card runs are removed.
 renders Worker JSON and stores credentials. Search matches names and taxonomy
 plus the meanings of a bird's etymology parts; results show the matching
 element and text and list the matching element entries. Search and sessions
-require a stored login and a reachable Worker. The CLI session flow still
-targets the removed session routes and is out of date until its window-API
-pass. The browser client has login, the designed L/E/R/C/F cards, search,
-session creation and drawer, the Worker-owned window timeline, redo,
-per-card drafts and the Guide modal; settings and the reader remain. V cards,
-hints and non-session series are deferred. There are 107 Python tests (three
-live Worker tests skip unless configured) and 116 Worker tests.
+require a stored login and a reachable Worker. The CLI session flow is out of
+date until its window-API pass. The browser client has login, the designed
+L/E/R/C/F cards, search, session creation and drawer, the Worker-owned window
+timeline, redo, per-card drafts and the Guide modal; settings and the reader
+remain. V cards, hints and non-session series are deferred. There are 107
+Python tests (three live Worker tests skip unless configured) and 116 Worker
+tests.
 
 ## Progress Worker
 
@@ -64,9 +64,9 @@ cmake --build build --target learn-worker-serve
 cmake --build build --target learn-worker-deploy
 ```
 
-The Worker is deployed at `https://birds-progress.regevran.workers.dev`; that
-deployment predates the v2 session model and users.json format, so it is only
-updated together with a client release. Provision accounts with a generated
+The Worker is deployed at `https://birds-progress.regevran.workers.dev` with
+the v2 session model and `users.json` (2026-12-03). The client and Worker share
+one version and deploy together. Provision accounts with a generated
 `users.json`:
 
 ```sh
@@ -106,22 +106,17 @@ python3 -m trainer session rename evening --clear
 python3 -m trainer session delete <id|name>
 ```
 
-`session new` takes an optional name as `X` or `--name X`, selects the new
-session for this client and prints one row; it does not start practising.
-`session list` marks this client's selected session with `*`. The choice is
-stored locally per server and account, so other clients keep their own.
-`session open X` selects a session without practising. The other commands
-accept `X` as an exact name, a full id or an unambiguous id prefix, or
-`--name X` for an exact name. The Worker resolves handles case-insensitively.
-`session rename OLD [NEW]` changes or clears a name without changing the id,
-queue or progress. `session new` accepts `--search`, `--status`, `--family`,
-`--order`, `--genus`, `--active-cap` and `--seed`. Filters AND between
-different options and OR within one option's comma/space-separated list; by
-default only `regular` and `introduced` birds are eligible. See `python3 -m
-trainer session new --help`. Every session except `default` can be deleted;
-deleting the selected session falls back to `default`. Live Worker tests run
-against a local `wrangler dev` and a local account; they write under a random
-`probe/` prefix in that account's own space:
+`session new` creates, selects and prints one row without practising;
+`session list` marks this client's selected session with `*`; the choice is
+stored locally per server and account. `session open X` selects without
+practising. Handles resolve as an exact name, a full id or an unambiguous id
+prefix, case-insensitively. Every session except `default` can be deleted;
+deleting the selected session falls back to `default`. `session new` accepts
+`--search`, `--status`, `--family`, `--order`, `--genus`, `--active-cap` and
+`--seed`; filters AND between options and OR within one option. Full rules:
+[`CLI-USAGE.md`](CLI-USAGE.md#saved-sessions). Live Worker tests run against a
+local `wrangler dev` and a local account; they write under a random `probe/`
+prefix in that account's own space:
 
 ```sh
 cmake --build build --target learn-worker-serve   # in another terminal
@@ -152,18 +147,15 @@ help
 quit
 ```
 
-`/<text>` searches species_id, Latin, English, Hebrew, family, order and the
-meanings of the name's etymology parts. Every word must match; `list`, `find`,
-`birds` and `search` are aliases. The list shows species_id, Latin, English,
-Hebrew, family and Hebrew family, plus a `matched` column when an element
-caused the match; matching elements are listed after the table.
+`/<text>` searches every name, family, order and etymology-part meaning;
+every word must match; `list`, `find`, `birds` and `search` are aliases. The
+list carries a `matched` column when an element caused the match. Full rules:
+[`CLI-USAGE.md`](CLI-USAGE.md#search).
 
-In the interactive client, a search opens `search>` mode. Type text there to
-search again; `?` shows help. A bare `/` opens search mode without listing
-every bird. `exit`, `quit`, Ctrl-D and Esc (press Esc, then Enter) go one
-prompt up. Ctrl-C leaves the client. Search and session commands require a
-stored login and a reachable Worker; up and down arrows scroll the command
-history, kept in `~/.birds_trainer_history`.
+In interactive mode a search opens `search>`; `exit`, `quit`, Ctrl-D and Esc
+(press Esc, then Enter) go one prompt up, and Ctrl-C leaves. Command history is
+kept in `~/.birds_trainer_history`. Search and session commands require a
+stored login and a reachable Worker.
 
 The former per-card commands (`card L`, `card E`, `card R`, `card C`, `card F`
 and their aliases) and card runs have been removed. Practice now belongs to

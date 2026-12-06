@@ -71,10 +71,10 @@ after a content change keeps the spine correct.
 
 ## Editing the text
 
-All printed prose lives in **`book/text.md`** — title, dedication, copyright,
-contents labels, the “How to use this book” page, index headings, the notes
-page, and the cover text. Edit that file and rebuild; neither `make_pocket.py`
-nor `make_cover.py` contains prose any more.
+All printed prose lives in **`book/data/text.md`** — title, dedication,
+copyright, contents labels, the “How to use this book” page, index headings,
+the notes page, and the cover text. Edit that file and rebuild; neither
+`make_pocket.py` nor `make_cover.py` contains prose any more.
 
 Format:
 
@@ -96,8 +96,8 @@ names — the layout orders each line right to left and draws those characters
 from the Latin font. Use the maqaf
 (־) and the Hebrew geresh/gershayim (׳ / ״) inside Hebrew words. The cover birds
 and word elements are drawn from the species and etymology data, so their names
-and meanings are not in the text file. `book/book_text.py` is the small parser;
-it fails loudly on a missing or duplicated key.
+and meanings are not in the text file. `book/src/book_text.py` is the small
+parser; it fails loudly on a missing or duplicated key.
 
 Data — species, names, etymologies and order names — stays in `data/`.
 

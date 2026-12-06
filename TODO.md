@@ -3,12 +3,15 @@
 [ ] - in the todo list
 [x] - done
 [-] - was planned but deffered for a far future 
+[c] - cancelled
 
 ## Etymology
 
 [-] Audit whole-word etymology coverage - [details](.ai/whole-words.md)
 
-## Worker
+## Learning Aid
+
+### Worker
 
 [x] Deploy the progress Worker - [details](.ai/learn-cloudflare.md)
 [x] Deploy the v2 Worker and deploy the v2 `users.json` with `learn-worker-users-deploy-remote` (needs a remote login; remote sessions were wiped on 2026-11-30)
@@ -18,11 +21,11 @@
 [x] Worker-owned attempt mechanics: one session `pending_retry` record, fresh history retries, no client-sent attempt
 [x] Persist partial answers as per-card drafts; send them with `advance`, restore on return, clear on `check`
 
-## CLI
+### CLI
 
 [-] Migrate the Python CLI from the removed session routes to the `check`/`advance` window API
 
-## Browser - [details](.ai/learn-reference.md#browser-ui-next)
+### Browser - [details](.ai/learn-ui.md)
 
 [x] History navigation UI: back/forward over completed cards, return to current, redo (phase 4)
 [x] Worker-owned window navigation: `check` keeps the checked card as the centre; `advance` slides the window; no client cursor
@@ -34,17 +37,19 @@
 [x] Keep Check pressable when the typed answer is incomplete (C scaffold; F now accepts non-empty incomplete text)
 [x] Wire the search actions: Session creation
 [-] Non-session series from search results (single card through the whole list; replaces card runs)
-[-] Revisit create-or-switch for sessions - [details](.ai/learn-ui.md#open-questions)
+[-] Revisit create-or-switch for sessions - [details](.ai/learn-ui.md#open)
 [x] Design color template. Preffered as in ../personal_portfolio
 [x] Generate all bird illustrations from [huashu-bird-sticker](https://github.com/alchaincyf/huashu-bird-sticker) (565/565, R2)
 [x] Wire the illustrations into the client and add the footer credit
 [-] Add reader, a voice that reads the latin name (must), english (potential), hebrew (potential)
 [x] Render the user-guide into the page
 [x] Login page
+[ ] Give new session a default name after the search pattern - the same text that is used by "CREATED FROM" today.
+[ ] Check cards distribution - reconsider not allowing Ax foolowed by Ay when A is the bird and x,y are card types
 
 ## Learner Flow
 
-[-] Reintroduce passing/mastery and review levels - [details](.ai/learn-reference.md#deferred-passing-mastery-and-v-reviews)
+[c] Reintroduce passing/mastery and review levels - [details](.ai/learn-reference.md#deferred)
 
 ## Data
 

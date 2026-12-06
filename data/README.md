@@ -17,8 +17,8 @@ Shared data project for the book and the trainer.
     frozen network snapshots.
   - `conversation.txt` — original project conversation dump (provenance).
   - `overrides/` — candidate corrections, not yet wired into the build.
-- `out/` — installed final data, committed. Both `book/` and `learn/` are
-  intended to read only from here once their paths are updated.
+- `out/` — installed final data, committed. Both `book/` and `learn/` read
+  only from here.
 
 Build intermediates and final build artifacts go to the top-level disposable
 `build/data/`; they are not committed.
@@ -37,5 +37,4 @@ cmake --workflow --preset data
 ```
 
 The final JSON includes `family_order`; the book sorts families by it and
-reads only `data/out`. See `../.ai/book-reference.md` for the remaining
-repository-move notes.
+reads only `data/out`.

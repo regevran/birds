@@ -71,7 +71,7 @@ Workflows: `cmake --workflow --preset data|book`; help:
 ## Status (2026-12-03)
 
 - **Book:** builds and installs; specification in `book-reference.md`.
-- **Worker:** implemented locally; 116 Node tests. The v2 Worker and the v2
+- **Worker:** implemented; 116 Node tests. The v2 Worker and the v2
   `users.json` are deployed (2026-12-03); remote logins work.
 - **Python CLI:** 107 tests (3 live Worker tests skip unless configured). It
   targets the removed session routes and is intentionally broken until a later

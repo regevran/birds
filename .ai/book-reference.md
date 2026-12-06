@@ -79,23 +79,9 @@ cmake --workflow --preset book
 ```
 
 Targets and the general build command list are in `repository.md`
-(`book-build`, `book-one-file`, `book-install`). Preview individual sections
-with final folios (proofs only):
-
-```sh
-python3 book/src/make_pocket.py --preview-themes
-python3 book/src/make_pocket.py --preview-themes-hebrew
-python3 book/src/make_pocket.py --preview-key
-python3 book/src/make_pocket.py --preview-hebrew
-python3 book/src/make_pocket.py --preview-hebrew --hebrew-columns 2
-python3 book/src/make_pocket.py --preview-english
-python3 book/src/make_pocket.py --preview-families
-python3 book/src/make_pocket.py --preview-latin-species
-python3 book/src/make_pocket.py --preview-elements
-```
-
-`pdfinfo`/`pdfunite` come from Poppler; `gs -sDEVICE=inkcov` checks K-only
-interiors.
+(`book-build`, `book-one-file`, `book-install`). Per-section preview commands
+that write proofs to `build/book/` are in `book/README.md`. `pdfinfo`/`pdfunite`
+come from Poppler; `gs -sDEVICE=inkcov` checks K-only interiors.
 
 ## Cover
 
