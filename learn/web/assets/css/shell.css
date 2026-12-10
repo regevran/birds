@@ -47,7 +47,28 @@ body {
 .icon { width: 15px; height: 15px; display: block; }
 
 /* Learning area */
-.learning { display: flex; flex-direction: column; min-height: 0; padding: 8px 40px 10px; gap: 10px; }
+.learning { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 8px 40px 10px; gap: 10px; }
+
+/* Podcast mark in the dead space left of the card, centred in the gutter. It
+   stays hidden until the window is wide enough to keep it clear of the card.
+   The source PNG carries wide transparent margins; the background is scaled
+   and offset so the box is the visible artwork only. */
+.podcast-mark {
+  --podcast-w: min(260px, 22vh, max(140px, calc((100vw - 1120px) / 2 - 56px)));
+  position: absolute; top: 46%;
+  left: calc(25% - 280px - var(--podcast-w) / 2);
+  width: var(--podcast-w);
+  aspect-ratio: 1779 / 1705;
+  transform: translateY(-50%);
+  transform-origin: center;
+  background: url("https://regevran.github.io/personal_portfolio/assets/general/closing_on_birds_circle.png")
+    no-repeat 35.0% 49.4% / 113.83% auto;
+  transition: transform .18s ease;
+  display: none;
+}
+.podcast-mark:hover { transform: translateY(-50%) scale(1.03); }
+@media (min-width: 1500px) { .podcast-mark { display: block; } }
+@media (prefers-reduced-motion: reduce) { .podcast-mark { transition: none; } }
 .context {
   display: flex; align-items: center; gap: 16px;
   height: 24px; font-family: var(--font-chrome); font-size: 10px;

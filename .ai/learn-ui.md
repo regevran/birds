@@ -37,6 +37,11 @@ mocks in `learn/design/`. Type colours are provisional.
 - Session bar: the session switcher at the start and the context source plus
   progress at the end. There is no separate context row; the card starts at
   the top of the learning area directly under the bar.
+- The dead space left of the card carries the `Closing on Birds` podcast badge
+  (robin on a microphone with the Hebrew name צרים על ציפורים), a link to
+  `https://regevran.github.io/personal_portfolio/podcast/`. It is centred in
+  the gutter, never mirrored so the Hebrew reads, hidden below a 1500 px
+  window, and scaled to the free space.
 - Drawer: overlay with scrim starting under the session bar, so the Sessions
   switch stays visible and toggles the drawer open and closed; the X and the
   scrim also close it. Resizable 360–880 px; sort by name or last visited; one

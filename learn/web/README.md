@@ -27,7 +27,13 @@ by configuration, no offline mode, no sample data.
    `BIRDS_WEB_API` (default `http://localhost:8787`). The local Worker's
    `ALLOWED_ORIGINS` must include `http://localhost:8001` (see
    `.dev.vars.example`).
-5. Illustrations: `cmake --build build --target learn-web-illustrations` then
+5. Podcast mark: the link in the dead space left of the card loads the
+   `Closing on Birds` circular badge, Hebrew name included, directly from the
+   portfolio site
+   (`/personal_portfolio/assets/general/closing_on_birds_circle.png`), so the
+   image lives in one place. It is never mirrored and shows only on windows
+   wide enough to keep it clear of the card.
+6. Illustrations: `cmake --build build --target learn-web-illustrations` then
    `cmake --build build --target learn-web-illustrations-deploy-local`. The
    client loads them from `<birds-api>/media/illustrations/<version>/...`; the
    `meta[name="birds-media-version"]` tag must match `asset_version` in
