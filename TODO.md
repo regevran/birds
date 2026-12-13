@@ -46,6 +46,7 @@
 [x] Login page
 [ ] Give new session a default name after the search pattern - the same text that is used by "CREATED FROM" today.
 [ ] Check cards distribution - reconsider not allowing Ax foolowed by Ay when A is the bird and x,y are card types
+[ ] make closing-on-birds logo to be used on the browser tab. 
 
 ## Learner Flow
 
