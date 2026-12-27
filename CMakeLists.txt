@@ -66,6 +66,7 @@ add_custom_target(usage
     COMMAND ${CMAKE_COMMAND} -E echo "--------------- Learn Web ----------------------------"
     COMMAND ${CMAKE_COMMAND} -E echo "Web serve:     cmake --build build --target learn-web-serve"
     COMMAND ${CMAKE_COMMAND} -E echo "Web build:     cmake --build build --target learn-web-build"
+    COMMAND ${CMAKE_COMMAND} -E echo "Web test:      cmake --build build --target learn-web-test"
     COMMAND ${CMAKE_COMMAND} -E echo "Web images:    cmake --build build --target learn-web-illustrations"
     COMMAND ${CMAKE_COMMAND} -E echo "Images local:  cmake --build build --target learn-web-illustrations-deploy-local"
     COMMAND ${CMAKE_COMMAND} -E echo "Images remote: cmake --build build --target learn-web-illustrations-deploy-remote"

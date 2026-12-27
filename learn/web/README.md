@@ -1,7 +1,25 @@
-# Browser client
+# Browser clients
 
-Static HTML/CSS/JS. It talks to the Worker and to nothing else: local or remote
-by configuration, no offline mode, no sample data.
+Static HTML/CSS/JS. They talk to the Worker and to nothing else: local or
+remote by configuration, no offline mode, no sample data.
+
+## Layout
+
+- `index.html` — entry selector only: sends the browser to `desktop.html` or
+  `mobile.html` at load (mobile at ≤ 820 px or a coarse pointer with short
+  height; `?view=desktop|mobile` overrides).
+- `desktop.html` — desktop client shell (loads `src/desktop/app.js`).
+- `mobile.html` — mobile client shell (placeholder until the mobile slices).
+- `src/shared/` — DOM-free behaviour used by every browser client: Worker
+  API and token, session/window/draft/check logic, E/R/C/F card models,
+  search, drawer ordering, formatting and bilingual copy.
+- `src/desktop/` — desktop views and controllers.
+- `src/mobile/` — planned separate mobile view client over the same shared
+  core (design in `../../.ai/learn-mobile-ui.md`).
+- `assets/css/shared/palette.css` — palette tokens shared by both clients.
+- `assets/css/desktop/` — desktop stylesheets; `assets/css/mobile/` — mobile
+  stylesheets; `assets/illustrations.json` — illustrations manifest.
+- `tests/` — Node tests for the shared core (`node --test`).
 
 ## Local run
 
@@ -57,18 +75,22 @@ cmake --workflow --preset site
 # artifact: build/site/web
 ```
 
+## Tests
+
+```sh
+cmake --build build --target learn-web-test
+```
+
+Runs `node --test` in `learn/web` over the shared core: scaffold layout and
+key handling, near-miss alignment, E/R/F models, formatting, search
+highlighting and drawer ordering. Staging keeps `tests/` and `package.json`
+out of `build/web`.
+
 ## Scope
 
-Now: session bar and context, the L card, the fixed-centre look-ahead timeline
-(three completed cards, the focused card largest, three planned cards, text
-and box sizes stepping down with distance at 20 · 15 · 11 · 9 px; fixed step
-arrows; collapse to the monocular icon), search results (empty until typed;
-the × button or Esc clears them), the selected-row panel, and thin functional
-E/R/C/F answer forms that submit the real Worker answer shapes (unstyled,
-design pass pending).
-Illustrations load from the Worker's public media route; a persistent footer
-carries the CC BY credit. The timeline chevrons browse completed cards and
-return to the live frontier; history pages in on demand, and the main card
-follows the lens. Redo answers work through the same thin faces. The create
-buttons and the session actions are displayed but inert. The drawer, face
-design and client tests follow.
+Desktop client over the shared core: session bar and context, login and
+sign-out, designed L/E/R/C/F cards, fixed-centre look-ahead timeline, search
+results and selected-bird panel, session creation, drawer, Guide modal and
+completed-session restart. Illustrations load from the Worker's public media
+route; a persistent footer carries the CC BY credit. The mobile client is a
+separate view client over the same core and is not implemented yet.

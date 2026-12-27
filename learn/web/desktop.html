@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="birds-api" content="http://localhost:8787">
+<meta name="birds-media-version" content="v1">
+<title>Birds trainer</title>
+<link rel="stylesheet" href="assets/css/shared/palette.css">
+<link rel="stylesheet" href="assets/css/desktop/shell.css">
+<link rel="stylesheet" href="assets/css/desktop/option-b.css">
+<link rel="stylesheet" href="assets/css/desktop/main-b.css">
+<link rel="stylesheet" href="assets/css/desktop/card-e.css">
+<link rel="stylesheet" href="assets/css/desktop/card-r.css">
+<link rel="stylesheet" href="assets/css/desktop/card-c.css">
+<link rel="stylesheet" href="assets/css/desktop/card-f.css">
+<link rel="stylesheet" href="assets/css/desktop/drawer.css">
+<link rel="stylesheet" href="assets/css/desktop/login.css">
+<link rel="stylesheet" href="assets/css/desktop/guide.css">
+<link rel="stylesheet" href="assets/css/desktop/app.css">
+</head>
+<body class="opt-b main-b">
+<div class="login-screen" id="login-screen" hidden>
+  <div class="login-scene">
+    <div class="login-birds login-birds--row" id="login-birds-top"></div>
+    <div class="login-frame">
+      <div class="login-birds login-birds--col" id="login-birds-left"></div>
+      <form class="login-card" id="login-form" dir="ltr">
+        <div class="login-brand">Birds trainer</div>
+        <p class="login-intro">Sign in to practise the Latin names of Israeli birds.</p>
+        <label class="login-field">
+          <span>Username</span>
+          <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label class="login-field">
+          <span>Password</span>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p class="login-error" id="login-error" role="alert"></p>
+        <button class="login-submit" id="login-submit" type="submit">Sign in</button>
+        <p class="login-credit">
+          Illustrations: <a href="https://birdalbum.com/" target="_blank" rel="noopener">Bird Album</a> /
+          <a href="https://github.com/alchaincyf/huashu-bird-sticker" target="_blank" rel="noopener">huashu-bird-sticker</a>,
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+          · some mirrored
+        </p>
+      </form>
+      <div class="login-birds login-birds--col" id="login-birds-right"></div>
+    </div>
+    <div class="login-birds login-birds--row" id="login-birds-bottom"></div>
+  </div>
+</div>
+<script>
+  // Show the login screen before the module runs, so an unauthenticated load
+  // never flashes the empty app. An invalid stored token is caught at boot.
+  if (!localStorage.getItem("birds.token")) {
+    document.getElementById("login-screen").hidden = false;
+    document.body.classList.add("is-login");
+  }
+</script>
+<div class="app">
+
+  <header class="sessionbar">
+    <div class="session-group">
+      <button class="session-switch" id="session-switch" type="button" title="Sessions" aria-expanded="false" aria-controls="session-drawer">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <span class="session-name">…</span>
+        <span class="caret">▾</span>
+      </button>
+      <span class="session-hint">Sessions</span>
+    </div>
+    <div class="context">
+      <span class="context-source" id="context-source">…</span>
+      <div class="progress">
+        <span class="track"><span class="fill" id="progress-fill"></span></span>
+        <span class="pct" id="progress-pct">0%</span>
+      </div>
+      <div class="user-block">
+        <span class="user-name" id="user-name"></span>
+        <button class="sign-out" id="sign-out" type="button">Sign out</button>
+        <button class="guide-open" id="guide-open" type="button">Guide</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="learning">
+    <section class="card" id="card" style="--type: var(--t-L)"></section>
+
+    <div class="lookahead" id="lookahead">
+      <div class="timeline" id="timeline"></div>
+    </div>
+
+    <a class="podcast-mark" href="https://regevran.github.io/personal_portfolio/podcast/"
+       target="_blank" rel="noopener" aria-label="Closing on Birds podcast (opens in a new tab)"></a>
+  </main>
+
+  <section class="search">
+    <div class="search-body">
+      <div class="search-left">
+        <div class="search-head">
+          <span class="search-label">Search</span>
+          <input class="search-input" id="search-input" type="search" placeholder="Latin, English or Hebrew" autocomplete="off" spellcheck="false">
+          <button class="search-clear" id="search-clear" type="button" aria-label="Clear search" title="Clear search">×</button>
+          <span class="q-label">this search</span>
+          <div class="q-actions" id="q-actions">
+            <button type="button" id="q-session" disabled><span class="dot dot--neutral"></span>Session</button>
+          </div>
+        </div>
+
+        <div class="results">
+          <div class="results-head">
+            <span class="col">Latin</span>
+            <span class="col">Order</span>
+            <span class="col">Family</span>
+            <span class="col">English</span>
+            <span class="col col--end">Hebrew</span>
+          </div>
+          <div id="results"></div>
+        </div>
+      </div>
+
+      <aside class="bird-panel" id="panel"></aside>
+    </div>
+  </section>
+
+  <div class="status" id="status" role="status"></div>
+
+  <footer class="site-footer" dir="ltr">
+    © <a href="https://regevran.github.io/personal_portfolio" target="_blank" rel="noopener">Ran Regev</a> · All rights reserved.
+    &nbsp;·&nbsp;
+    Illustration:
+    <a href="https://birdalbum.com/" target="_blank" rel="noopener">Bird Album</a> /
+    <a href="https://github.com/alchaincyf/huashu-bird-sticker" target="_blank" rel="noopener">huashu-bird-sticker</a>,
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+    · resized to WebP; some mirrored
+  </footer>
+</div>
+
+<div class="drawer-scrim" id="drawer-scrim" hidden></div>
+<aside class="session-drawer" id="session-drawer" aria-label="Sessions" hidden>
+  <span class="drawer-grip" id="drawer-grip" aria-hidden="true"></span>
+  <header class="drawer-head">
+    <span class="drawer-title">Sessions</span>
+    <button class="drawer-close" id="drawer-close" type="button" aria-label="Close sessions">×</button>
+  </header>
+  <div class="sort-row">
+    <span class="sort-label">sort</span>
+    <button class="sort" id="sort-name" type="button"><span>name</span><span class="dir"><span data-dir="asc">↑</span><span data-dir="desc">↓</span></span></button>
+    <button class="sort" id="sort-visited" type="button"><span>last visited</span><span class="dir"><span data-dir="asc">↑</span><span data-dir="desc">↓</span></span></button>
+  </div>
+  <div class="session-list" id="drawer-list"></div>
+  <footer class="drawer-foot">
+    <span>new sessions are created from a search</span>
+    <button class="sign-out" id="drawer-sign-out" type="button">Sign out</button>
+  </footer>
+</aside>
+
+<div class="guide-scrim" id="guide-scrim" hidden></div>
+<section class="guide-dialog" id="guide-dialog" role="dialog" aria-modal="true" aria-label="User guide" hidden>
+  <button class="guide-close" id="guide-close" type="button" aria-label="Close guide">×</button>
+  <div class="guide-body" id="guide-body"></div>
+</section>
+
+<script type="module" src="src/desktop/app.js"></script>
+</body>
+</html>

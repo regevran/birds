@@ -16,7 +16,7 @@ birds/
     src/tests/         Python tests
     cloudflare/        Worker: core, /app, trainer modules, Node tests
     design/            browser UI mocks
-    web/               browser client: index.html, src, assets
+    web/               browser clients: src/shared core, src/desktop view, assets, tests
     tools/             provisioning, dev token, illustrations, user guide, dev server
     USER-MANUAL.md     user-facing manual
 ```
@@ -57,6 +57,7 @@ cmake --build build --target learn-worker-users-deploy-local
 cmake --build build --target learn-worker-users-deploy-remote
 cmake --build build --target learn-run
 cmake --build build --target learn-web-build
+cmake --build build --target learn-web-test
 cmake --build build --target learn-web-illustrations
 cmake --build build --target learn-web-illustrations-deploy-local
 cmake --build build --target learn-web-illustrations-deploy-remote
@@ -68,7 +69,7 @@ cmake --workflow --preset site        # GitHub Pages artifact: build/site/web
 Workflows: `cmake --workflow --preset data|book`; help:
 `cmake --build --preset help`. CMake is the only build interface.
 
-## Status (2026-12-03)
+## Status (2026-12-27)
 
 - **Book:** builds and installs; specification in `book-reference.md`.
 - **Worker:** implemented; 116 Node tests. The v2 Worker and the v2
@@ -76,12 +77,15 @@ Workflows: `cmake --workflow --preset data|book`; help:
 - **Python CLI:** 107 tests (3 live Worker tests skip unless configured). It
   targets the removed session routes and is intentionally broken until a later
   pass; the per-card commands and card runs are removed.
-- **Browser:** shell, login and sign-out, L/E/R/C/F cards, search
+- **Browser (desktop):** implemented over the shared core in
+  `learn/web/src/shared/`: shell, login and sign-out, L/E/R/C/F cards, search
   results/panel, session creation and the session drawer, Worker-owned window
   timeline (check/advance), redo, completed-session restart, per-card drafts
-  across E/R/C/F, and the Guide modal rendered from `USER-MANUAL.md`.
-  Card-face design is complete and all faces are implemented. Pending:
-  settings, reader and non-session series.
+  across E/R/C/F, and the Guide modal rendered from `USER-MANUAL.md`. Shared
+  core has 19 Node tests (`learn-web-test`). Root `index.html` selects
+  `desktop.html` or `mobile.html` at load; mobile is a placeholder for now.
+  Pending: mobile client (design agreed, `learn-mobile-ui.md`), settings,
+  reader and non-session series.
 - **Illustrations:** 565/565 generated and deployed to local and remote R2;
   the public media route is live in the deployed Worker.
 - Work: `TODO.md`.

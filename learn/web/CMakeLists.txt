@@ -1,8 +1,11 @@
-# Browser client. Static HTML/CSS/JS staged under build/web; the Worker
-# remains the only data path (local or remote by the page's meta tag).
+# Browser clients. Shared behaviour under src/shared/ is used by the desktop
+# and mobile view clients under src/desktop/ and src/mobile/. Static
+# HTML/CSS/JS is staged under build/web; the Worker remains the only data path
+# (local or remote by the page's meta tag).
 #
 # Targets:
-#   learn-web-build          stage the client, set the Worker URL, render the guide
+#   learn-web-build          stage the clients, set the Worker URL, render the guide
+#   learn-web-test           run the shared client tests with Node's built-in runner
 #   learn-web-illustrations        fetch and resize the images into build/media
 #   learn-web-illustrations-deploy-local deploy them to the local R2 emulation
 #   learn-web-illustrations-deploy-remote deploy them to the deployed bucket
@@ -20,24 +23,65 @@ set(USER_GUIDE_TOOL "${BIRDS_ROOT}/learn/tools/build_user_guide.py")
 set(WEB_API_TOOL "${BIRDS_ROOT}/learn/tools/set_web_api.py")
 
 file(GLOB_RECURSE WEB_FILES CONFIGURE_DEPENDS
-    "${WEB_SRC}/index.html"
+    "${WEB_SRC}/*.html"
     "${WEB_SRC}/src/*.js"
     "${WEB_SRC}/assets/*")
+file(GLOB_RECURSE WEB_TESTS CONFIGURE_DEPENDS
+    "${WEB_SRC}/tests/*.js"
+    "${WEB_SRC}/src/shared/*.js")
 
 # Remove only the staged client files, so the generated dev-login.html (a
-# development credential) survives a restage.
+# development credential) survives a restage. The source tree's tests and
+# package.json stay out of the staged artifact. index.html is the selector and
+# carries no Worker meta tag; both client pages get the API base rewritten.
 add_custom_target(learn-web-build
     COMMAND "${CMAKE_COMMAND}" -E rm -rf
-        "${WEB_OUT}/index.html" "${WEB_OUT}/src" "${WEB_OUT}/assets"
+        "${WEB_OUT}/index.html" "${WEB_OUT}/desktop.html"
+        "${WEB_OUT}/mobile.html" "${WEB_OUT}/src" "${WEB_OUT}/assets"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${WEB_OUT}"
-    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${WEB_SRC}" "${WEB_OUT}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${WEB_SRC}/index.html" "${WEB_OUT}/index.html"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${WEB_SRC}/desktop.html" "${WEB_OUT}/desktop.html"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${WEB_SRC}/mobile.html" "${WEB_OUT}/mobile.html"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+        "${WEB_SRC}/src" "${WEB_OUT}/src"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+        "${WEB_SRC}/assets" "${WEB_OUT}/assets"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${WEB_SRC}/ATTRIBUTION.md" "${WEB_OUT}/ATTRIBUTION.md"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${WEB_SRC}/illustrations.json" "${WEB_OUT}/illustrations.json"
     COMMAND "${Python3_EXECUTABLE}" "${WEB_API_TOOL}"
-        --file "${WEB_OUT}/index.html" --base "${BIRDS_WEB_API}"
+        --file "${WEB_OUT}/desktop.html"
+        --file "${WEB_OUT}/mobile.html"
+        --base "${BIRDS_WEB_API}"
     COMMAND "${Python3_EXECUTABLE}" "${USER_GUIDE_TOOL}"
         --source "${USER_GUIDE}" --out "${WEB_OUT}/user-guide.html"
     DEPENDS ${WEB_FILES} "${USER_GUIDE}" "${USER_GUIDE_TOOL}" "${WEB_API_TOOL}"
     COMMENT "Staging the browser client in ${WEB_OUT}"
     VERBATIM)
+
+if(NODE_EXECUTABLE)
+    add_custom_target(learn-web-test
+        COMMAND "${NODE_EXECUTABLE}" --test
+        WORKING_DIRECTORY "${WEB_SRC}"
+        DEPENDS ${WEB_TESTS}
+        COMMENT "Running browser client tests"
+        VERBATIM)
+    add_test(
+        NAME learn-web
+        COMMAND "${NODE_EXECUTABLE}" --test
+        WORKING_DIRECTORY "${WEB_SRC}")
+else()
+    add_custom_target(learn-web-test
+        COMMAND "${CMAKE_COMMAND}" -E echo
+            "Node.js is required for learn-web-test"
+        COMMAND "${CMAKE_COMMAND}" -E false
+        COMMENT "Node.js not found"
+        VERBATIM)
+endif()
 
 add_custom_target(learn-web-illustrations
     COMMAND "${Python3_EXECUTABLE}"

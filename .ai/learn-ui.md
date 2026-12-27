@@ -1,10 +1,41 @@
 # Browser UI
 
-Status (2026-12-03): implemented — shell, login and sign-out, L/E/R/C/F cards,
-search results and panel, Worker-owned window navigation over completed/current
-cards, session creation from the search, session drawer (switch/rename/delete),
-completed-session restart. E/R/C/F face design is complete in `learn/design/`;
-settings, reader and non-session series remain. Desktop only.
+Status (2026-12-27): desktop implemented over the shared client core — shell,
+login and sign-out, L/E/R/C/F cards, search results and panel, Worker-owned
+window navigation over completed/current cards, session creation from the
+search, session drawer (switch/rename/delete), completed-session restart.
+E/R/C/F face design is complete in `learn/design/`. The mobile client is
+separate (`learn-mobile-ui.md`); its design is agreed and not yet
+implemented. Settings, reader and non-session series remain.
+
+## Client structure
+
+- `learn/web/src/shared/` is the DOM-free behaviour core used by every
+  browser client: Worker API and token handling, session/window navigation,
+  drafts, check submissions and retries (`session.js`, `state.js`,
+  `hooks.js`), E/R/C/F card models (`cards/`), search (`search.js`), drawer
+  ordering (`drawer.js`), formatting, spelling alignment and bilingual copy.
+  Views install hooks; shared code never touches the DOM.
+- `learn/web/src/desktop/` is the desktop view client: markup, event wiring,
+  timeline, search table and panel, resizable drawer, login bird frame and
+  guide modal, served by `learn/web/desktop.html` with its stylesheets under
+  `assets/css/desktop/`.
+- `learn/web/src/mobile/` will be the separate mobile view client with its
+  own HTML (`mobile.html`), CSS (`assets/css/mobile/`) and controllers
+  (`learn-mobile-ui.md`); it reuses only the shared core and the palette
+  tokens in `assets/css/shared/palette.css`. No desktop CSS media-query
+  switch cases. `mobile.html` is a placeholder until the mobile slices land.
+- `learn/web/index.html` is the selector: at load it sends the visitor to
+  `desktop.html` or `mobile.html` (mobile at ≤ 820 px, or a coarse pointer
+  with a viewport height ≤ 500 px; `?view=desktop|mobile` overrides for
+  testing). Switching clients reloads rather than re-laying out in place; the
+  stored token and selected session carry over because both pages share an
+  origin.
+- `set_web_api.py` rewrites the `birds-api` meta tag in both `desktop.html`
+  and `mobile.html`; the selector has no Worker meta and is not rewritten.
+- `learn-web-test` runs the Node tests for the shared core in `learn/web`
+  (`node --test`); currently 19 tests over card models, alignment, formatting
+  and drawer ordering. Staging excludes tests and `package.json`.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.

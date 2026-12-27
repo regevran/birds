@@ -8,7 +8,8 @@ Superseded drafts are in git history.
 
 1. `decisions.md` — current choices and why.
 2. `repository.md` — layout, data contract, build, status.
-3. Trainer: `learn-reference.md` (model), `learn-ui.md` (browser UI),
+3. Trainer: `learn-reference.md` (model), `learn-ui.md` (browser UI and
+   desktop client), `learn-mobile-ui.md` (mobile client),
    `learn-cloudflare.md` (Worker and storage).
 4. Domain notes: `book-reference.md`, `whole-words.md`.
 

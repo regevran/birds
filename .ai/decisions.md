@@ -59,6 +59,16 @@ in the canonical files; superseded drafts are in git history.
 - The illustration is always visible, F included, so picture→Latin is
   accepted. A reader speaks visible names (Latin required; English/Hebrew
   later).
+- Mobile (agreed 2026-12-27, not yet implemented): phone layout at ≤ 820 px;
+  top `Learn | Search` tabs with both panes kept mounted; no timeline strip;
+  the illustration sits at the top of the card; search detail opens in a
+  bottom sheet. Details: `learn-mobile-ui.md`.
+- Browser clients share one DOM-free behaviour core
+  (`learn/web/src/shared/`: Worker API, session/window/draft/check logic,
+  card models, search, drawer actions); desktop and mobile are separate view
+  clients with their own HTML, CSS and controllers, not desktop media-query
+  switch cases. A root entry selects the client at load. Shared logic has
+  Node tests (`learn-web-test`). Details: `learn-ui.md`.
 - Browser media: no image binaries in git. The set is generated from the
   pinned CC BY 4.0 source, resized to 512 px WebP and served by a public
   Worker route. The footer carries one linked credit line. The podcast mark is
