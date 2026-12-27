@@ -17,7 +17,7 @@ birds/
     cloudflare/        Worker: core, /app, trainer modules, Node tests
     design/            browser UI mocks
     web/               browser clients: src/shared core, src/desktop view, assets, tests
-    tools/             provisioning, dev token, illustrations, user guide, dev server
+    tools/             provisioning, dev token, illustrations, user guide, favicon, dev server
     USER-MANUAL.md     user-facing manual
 ```
 

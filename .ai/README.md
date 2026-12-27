@@ -10,7 +10,8 @@ Superseded drafts are in git history.
 2. `repository.md` — layout, data contract, build, status.
 3. Trainer: `learn-reference.md` (model), `learn-ui.md` (browser UI and
    desktop client), `learn-mobile-ui.md` (mobile client),
-   `learn-cloudflare.md` (Worker and storage).
+   `learn-cloudflare.md` (Worker and storage), `learn-card-distribution.md`
+   (deferred card-distribution proposal).
 4. Domain notes: `book-reference.md`, `whole-words.md`.
 
 Canonical references outside `.ai/`:

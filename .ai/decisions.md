@@ -73,7 +73,10 @@ in the canonical files; superseded drafts are in git history.
 - Browser media: no image binaries in git. The set is generated from the
   pinned CC BY 4.0 source, resized to 512 px WebP and served by a public
   Worker route. The footer carries one linked credit line. The podcast mark is
-  loaded from the portfolio site, not copied here.
+  loaded from the portfolio site, not copied here. The existing Closing on
+  Birds badge (`book/data/assets/logo_circle.png`) is the browser-tab/app
+  icon; `learn-web-build` generates the small favicon and touch PNGs from it
+  under `build/web/assets/icons/`.
 - Scope: L, search, session creation and drawer, the Worker-owned window
   timeline, redo and the designed L/E/R/C/F faces. On F, Check accepts
   non-empty incomplete text; an empty input leaves it disabled. Non-session

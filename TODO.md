@@ -45,8 +45,8 @@
 [x] Render the user-guide into the page
 [x] Login page
 [x] Give new session a default name after the search pattern - the same text that is used by "CREATED FROM" today.
-[ ] Check cards distribution - reconsider not allowing Ax foolowed by Ay when A is the bird and x,y are card types
-[ ] make closing-on-birds logo to be used on the browser tab. 
+[-] Check cards distribution - reconsider not allowing Ax followed by Ay when A is the bird and x,y are card types - [details](.ai/learn-card-distribution.md)
+[x] make closing-on-birds logo to be used on the browser tab. 
 [ ] make the learning aid mobile freindly
 
 ## Learner Flow

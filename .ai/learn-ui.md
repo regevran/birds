@@ -34,6 +34,11 @@ implemented. Settings, reader and non-session series remain.
   origin.
 - `set_web_api.py` rewrites the `birds-api` meta tag in both `desktop.html`
   and `mobile.html`; the selector has no Worker meta and is not rewritten.
+- All three pages link the Closing on Birds logo as the browser-tab and Apple
+  touch icon. `learn-web-build` runs `learn/tools/build_favicon.py` on the
+  existing `book/data/assets/logo_circle.png` badge and stages
+  `assets/icons/favicon-{16,32,48}.png` and `apple-touch-icon.png` under
+  `build/web/`.
 - `learn-web-test` runs the Node tests for the shared core in `learn/web`
   (`node --test`); currently 19 tests over card models, alignment, formatting
   and drawer ordering. Staging excludes tests and `package.json`.

@@ -51,7 +51,13 @@ remote by configuration, no offline mode, no sample data.
    (`/personal_portfolio/assets/general/closing_on_birds_circle.png`), so the
    image lives in one place. It is never mirrored and shows only on windows
    wide enough to keep it clear of the card.
-6. Illustrations: `cmake --build build --target learn-web-illustrations` then
+6. Browser tab icon: `learn-web-build` runs `learn/tools/build_favicon.py` on
+   the existing `book/data/assets/logo_circle.png` Closing on Birds badge and
+   writes 16/32/48 px transparent favicons plus a 180 px gold-backed
+   `apple-touch-icon.png` under `build/web/assets/icons/`. `index.html`,
+   `desktop.html` and `mobile.html` link them; no new image binary lives under
+   `learn/web/`.
+7. Illustrations: `cmake --build build --target learn-web-illustrations` then
    `cmake --build build --target learn-web-illustrations-deploy-local`. The
    client loads them from `<birds-api>/media/illustrations/<version>/...`; the
    `meta[name="birds-media-version"]` tag must match `asset_version` in

@@ -4,7 +4,7 @@
 # (local or remote by the page's meta tag).
 #
 # Targets:
-#   learn-web-build          stage the clients, set the Worker URL, render the guide
+#   learn-web-build          stage the clients, set the Worker URL, render the guide and icons
 #   learn-web-test           run the shared client tests with Node's built-in runner
 #   learn-web-illustrations        fetch and resize the images into build/media
 #   learn-web-illustrations-deploy-local deploy them to the local R2 emulation
@@ -21,6 +21,8 @@ set(BIRDS_WEB_API "http://localhost:8787"
 set(USER_GUIDE "${BIRDS_ROOT}/learn/USER-MANUAL.md")
 set(USER_GUIDE_TOOL "${BIRDS_ROOT}/learn/tools/build_user_guide.py")
 set(WEB_API_TOOL "${BIRDS_ROOT}/learn/tools/set_web_api.py")
+set(FAVICON_SOURCE "${BIRDS_ROOT}/book/data/assets/logo_circle.png")
+set(FAVICON_TOOL "${BIRDS_ROOT}/learn/tools/build_favicon.py")
 
 file(GLOB_RECURSE WEB_FILES CONFIGURE_DEPENDS
     "${WEB_SRC}/*.html"
@@ -59,7 +61,10 @@ add_custom_target(learn-web-build
         --base "${BIRDS_WEB_API}"
     COMMAND "${Python3_EXECUTABLE}" "${USER_GUIDE_TOOL}"
         --source "${USER_GUIDE}" --out "${WEB_OUT}/user-guide.html"
+    COMMAND "${Python3_EXECUTABLE}" "${FAVICON_TOOL}"
+        --source "${FAVICON_SOURCE}" --out-dir "${WEB_OUT}/assets/icons"
     DEPENDS ${WEB_FILES} "${USER_GUIDE}" "${USER_GUIDE_TOOL}" "${WEB_API_TOOL}"
+        "${FAVICON_SOURCE}" "${FAVICON_TOOL}"
     COMMENT "Staging the browser client in ${WEB_OUT}"
     VERBATIM)
 
