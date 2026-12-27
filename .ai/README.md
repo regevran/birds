@@ -34,3 +34,8 @@ Canonical references outside `.ai/`:
   accepts `--no-reverse-hebrew`.
 - In data models, every field gets an end-of-line comment with a real project
   example; class docstrings say what the class holds.
+- Keep each fact in its canonical place and link instead of copying: current
+  choices and why in `decisions.md`, layout/build/status/test counts in
+  `repository.md`, trainer model in `learn-reference.md`, UI behaviour in
+  `learn-ui.md`/`learn-mobile-ui.md`, Worker storage in `learn-cloudflare.md`,
+  and procedures/API/shapes in the public docs under `learn/`.

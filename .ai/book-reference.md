@@ -201,7 +201,6 @@ edge tabs and the left-to-right Latin/English indexes.
 
 ## Don't
 
-- Don't commit unless asked.
 - Don't rebuild/print the cover while the page count is moving.
 - Don't mix index data into another index.
 - Don't add explanatory subtitles to self-evident indexes.

@@ -1,13 +1,8 @@
 # Progress Worker
 
-Status: implemented; 117 Node tests. The v2 Worker and the v2 `users.json` are
-deployed (2026-12-03). The Worker provides `/fs` (scoped files) and `/app`
-(trainer). The browser uses the window API; the Python CLI
-still targets the removed session routes and is intentionally broken until a
-later pass. The stateless card API (`/app/cards`, `/app/cards/answer`,
-`/app/cards/run`) and the CLI card commands/card runs were removed; `/app/birds`
-search remains for session creation. Endpoints: `learn/WORKER-API.md`; trainer
-behaviour: `learn-reference.md`.
+The Worker provides `/fs` (scoped files) and `/app` (the trainer). Endpoints:
+`learn/WORKER-API.md`; trainer behaviour: `learn-reference.md`; status:
+`repository.md`; deployment and setup: `learn/cloudflare/README.md`.
 
 ## Shape
 
@@ -31,11 +26,10 @@ media/illustrations/v1/<species>.webp
 ```
 
 Client paths are relative; every token maps them under `users/<username>/`.
-There is one scope, `profile`. The bucket is private. The only public read path
+There is one scope, `profile`. The bucket is private; the only public read path
 is `GET /media/illustrations/<version>/<species>.webp`, serving generated
-images only. Images are not committed; the source is pinned in
-`learn/web/illustrations.json`, generated and uploaded by the
-`learn-web-illustrations*` targets. Credit: `learn/web/ATTRIBUTION.md`.
+images only. Images are built from the pinned manifest and uploaded by the
+`learn-web-illustrations*` targets; credit: `learn/web/ATTRIBUTION.md`.
 
 ## Documents
 
@@ -44,70 +38,41 @@ images only. Images are not committed; the source is pinned in
 
 `session.json`: identity, `skill`, `status`, `filter` (families, orders,
 genera, statuses, search), `created_from` (also the default name when created
-without one), settings, seed, initial pool,
-`pending` (ordered per-bird groups), `queue` (unseen; `queue[0]` is current),
-`history` (`{card, result, at}`), `pending_retry` (the one card whose first
-attempt was just missed, with its retry feedback, or `null`) and `drafts` (a
-map of card uid to the current partial answer). Cards do not store attempts or
-drafts. Checking a card clears its draft; checking another card clears the
-retry card's draft; redo invalidation and session completion prune drafts.
-Restarting a completed session replaces the document with a fresh plan that
-keeps its id, name, filter, settings and creation time. Schema v2 only; no
-migration.
+without one), settings, seed, initial pool, `pending` (ordered per-bird
+groups), `queue` (unseen; `queue[0]` is current), `history` (`{card, result,
+at}`), `pending_retry` and `drafts` (card uid to partial answer). Schema v2
+only; no migration. Field semantics and transitions are in
+`learn-reference.md`; restarting a completed session replaces the document
+with a fresh plan keeping id, name, filter, settings and creation time.
 
-## Navigation
+## Navigation and concurrency
 
 The session state is `history` (completed, oldest first) plus `queue`; windows
-are pure slices of their concatenation. `check` mutates; `advance` reads
-unless it checkpoints a changed draft. Shapes and rules are in
-`learn/WORKER-API.md`; the browser keeps only the last window plus feedback,
-the focus draft and the focus retry record, with no cursor or history pages.
+are pure slices of their concatenation (shapes and check/advance rules:
+`learn/WORKER-API.md`; client window state: `learn-ui.md`).
+
+The R2 ETag is the revision (`X-Revision`, `If-Match`). Two clients on one
+session see each other's progress; a stale write is `412` and the client
+reloads.
 
 ## Accounts and tokens
 
 - `python3 learn/tools/provision_user.py <username>`; no signup, password
   change or OAuth.
 - `users.json` v2: `{version: 2, iterations: 1000, users: {name: {salt,
-  hash}}}`; PBKDF2-HMAC-SHA256 is implied. Generated; the Worker reads R2.
-  Deploy with `learn-worker-users-deploy-local` or
-  `learn-worker-users-deploy-remote`. Never hand-edit either copy.
+  hash}}}`; PBKDF2-HMAC-SHA256 is implied. It is generated, deployed through
+  `learn-worker-users-deploy-local` or `learn-worker-users-deploy-remote` (the
+  procedure is in `learn/cloudflare/README.md`), and never hand-edited.
 - Tokens are HMAC-SHA256 `{u, s, exp}`; rotating `AUTH_SECRET` invalidates all.
-  Login details: `learn/WORKER-API.md#get-a-token`.
-
-## Concurrency
-
-The R2 ETag is the revision (`X-Revision`, `If-Match`). Two clients on one
-session see each other's progress. Check classification and `not_current` /
-`stale_card` are in `learn/WORKER-API.md`; `advance` is read-only unless it
-checkpoints a changed draft. A stale
-write is `412`; the client reloads.
+  Details: `learn/WORKER-API.md#get-a-token`.
 
 ## Clients and tests
 
 - Python: `foundation/cloud.py` (`login`, `CloudFiles`, `CloudApp`);
   credentials `~/.birds_trainer.json`; selected session
-  `~/.birds_trainer_state.json`. It still targets the removed session routes;
-  per-card commands and card runs are gone.
-- Browser: `learn/web`, same `/app`; L, search, session creation and drawer,
-  Worker-owned window timeline, redo, completed-session restart and the
-  designed L/E/R/C/F faces.
-- Node tests: `learn-worker-test` (116) with an in-memory R2 binding. Python:
-  107 tests; live Worker tests use local `wrangler dev` and skip without
-  `BIRDS_TEST_*`.
-
-## Deployment
-
-1. Private bucket `birds-progress`.
-2. Set `AUTH_SECRET` (`npx wrangler secret put AUTH_SECRET` in
-   `learn/cloudflare/`).
-3. Deploy the Worker (`learn-worker-deploy`).
-4. Provision, then deploy the v2 `users.json`
-   (`learn-worker-users-deploy-remote`).
-
-The client is deployed at `https://regevran.github.io/birds/`; no custom
-domain is needed. All development sessions, local and remote, were wiped on
-2026-11-30; `default` is recreated lazily. Remote logins work.
-
-## Deferred
-
-Login throttling; event log/analytics.
+  `~/.birds_trainer_state.json`. It still targets the removed session routes.
+- Browser: `learn/web`, same `/app`; see `learn-ui.md` and
+  `learn-mobile-ui.md`.
+- Node tests (`learn-worker-test`) use an in-memory R2 binding; Python live
+  Worker tests use local `wrangler dev` and skip without `BIRDS_TEST_*`.
+  Current counts: `repository.md`.

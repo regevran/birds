@@ -1,6 +1,6 @@
 # Whole-word etymology coverage
 
-Status: open TODO. Not implemented.
+Status: deferred (`[-]` in `TODO.md`); not implemented.
 
 ## The issue
 

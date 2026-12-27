@@ -1,47 +1,32 @@
 # Browser UI
 
-Status (2026-12-27): desktop implemented over the shared client core — shell,
-login and sign-out, L/E/R/C/F cards, search results and panel, Worker-owned
-window navigation over completed/current cards, session creation from the
-search, session drawer (switch/rename/delete), completed-session restart.
-E/R/C/F face design is complete in `learn/design/`. The mobile client is
-separate (`learn-mobile-ui.md`); its design is agreed and not yet
-implemented. Settings, reader and non-session series remain.
+Desktop client and shared browser structure. The mobile client is separate
+(`learn-mobile-ui.md`); current status is in `repository.md`.
 
 ## Client structure
 
 - `learn/web/src/shared/` is the DOM-free behaviour core used by every
   browser client: Worker API and token handling, session/window navigation,
-  drafts, check submissions and retries (`session.js`, `state.js`,
-  `hooks.js`), E/R/C/F card models (`cards/`), search (`search.js`), drawer
-  ordering (`drawer.js`), formatting, spelling alignment and bilingual copy.
-  Views install hooks; shared code never touches the DOM.
+  drafts, check submissions and retries (`session.js`, `state.js`, `hooks.js`),
+  E/R/C/F card models (`cards/`), search (`search.js`), drawer ordering
+  (`drawer.js`), formatting, spelling alignment and bilingual copy. Views
+  install hooks; shared code never touches the DOM.
 - `learn/web/src/desktop/` is the desktop view client: markup, event wiring,
   timeline, search table and panel, resizable drawer, login bird frame and
-  guide modal, served by `learn/web/desktop.html` with its stylesheets under
+  guide modal, served by `learn/web/desktop.html` with stylesheets under
   `assets/css/desktop/`.
-- `learn/web/src/mobile/` is the separate mobile view client with its own
-  HTML (`mobile.html`), CSS (`assets/css/mobile/`) and controller; it reuses
-  only the shared core and the palette tokens in
-  `assets/css/shared/palette.css`. No desktop CSS media-query switch cases.
-  Shell, drawer, guide, login, the L/E/R/C/F faces and the Search tab with
-  its bottom sheet are implemented (`learn-mobile-ui.md`).
+- `learn/web/src/mobile/` is the separate mobile view client (`mobile.html`,
+  `assets/css/mobile/`, controller); it reuses only the shared core and the
+  palette tokens in `assets/css/shared/palette.css`. No desktop CSS
+  media-query switch cases. Details: `learn-mobile-ui.md`.
 - `learn/web/index.html` is the selector: at load it sends the visitor to
   `desktop.html` or `mobile.html` (mobile at ≤ 820 px, or a coarse pointer
-  with a viewport height ≤ 500 px; `?view=desktop|mobile` overrides for
-  testing). Switching clients reloads rather than re-laying out in place; the
-  stored token and selected session carry over because both pages share an
-  origin.
-- `set_web_api.py` rewrites the `birds-api` meta tag in both `desktop.html`
-  and `mobile.html`; the selector has no Worker meta and is not rewritten.
-- All three pages link the Closing on Birds logo as the browser-tab and Apple
-  touch icon. `learn-web-build` runs `learn/tools/build_favicon.py` on the
-  existing `book/data/assets/logo_circle.png` badge and stages
-  `assets/icons/favicon-{16,32,48}.png` and `apple-touch-icon.png` under
-  `build/web/`.
-- `learn-web-test` runs the Node tests for the shared core in `learn/web`
-  (`node --test`); currently 19 tests over card models, alignment, formatting
-  and drawer ordering. Staging excludes tests and `package.json`.
+  with viewport height ≤ 500 px; `?view=desktop|mobile` overrides for testing).
+  Switching clients reloads rather than re-laying out in place; the stored
+  token and selected session carry over because both pages share an origin.
+- Staging/build details for the pages (API meta, guide renderer, generated
+  favicon icons) are in `repository.md#build`. `learn-web-test` runs the Node
+  tests for the shared core; staging excludes tests and `package.json`.
 
 Visual direction B (specimen sheet); palette in `learn/design/palette.css`;
 mocks in `learn/design/`. Type colours are provisional.
@@ -69,8 +54,8 @@ mocks in `learn/design/`. Type colours are provisional.
 
 - Learning area and search region; one draggable split, direction and ratio
   browser-local. The learning area is self-contained. The search region is
-  340px on tall windows and shrinks to a 160px floor on shorter ones so the
-  fixed card frame (540px) keeps its foot margin.
+  340 px on tall windows and shrinks to a 160 px floor on shorter ones so the
+  fixed card frame (540 px) keeps its foot margin.
 - Session bar: the session switcher at the start and the context source plus
   progress at the end. There is no separate context row; the card starts at
   the top of the learning area directly under the bar.
@@ -82,20 +67,19 @@ mocks in `learn/design/`. Type colours are provisional.
 - Drawer: overlay with scrim starting under the session bar, so the Sessions
   switch stays visible and toggles the drawer open and closed; the X and the
   scrim also close it. Resizable 360–880 px; sort by name or last visited; one
-  row open, the current row on opening. The open row shows
-  `created from` (the Worker's `created_from`), created, last visited and
-  active cap, plus `Switch to` (not on the current row), inline Rename and
-  inline-confirmed Delete. `default` is protected. Deleting the selected
-  session falls back to `default` and says so. Unnamed rows show the last four
-  id characters; the session bar keeps the full id.
+  row open, the current row on opening. The open row shows `created from`
+  (the Worker's `created_from`), created, last visited and active cap, plus
+  `Switch to` (not on the current row), inline Rename and inline-confirmed
+  Delete. `default` is protected. Deleting the selected session falls back to
+  `default` and says so. Unnamed rows show the last four id characters; the
+  session bar keeps the full id.
 
 ## Login
 
-- Accounts are owner-provisioned; there is no signup, OAuth or password
-  recovery. With no stored token the login screen covers the app before the
-  client module runs; username and password post to `/login`, the token goes
-  to `localStorage['birds.token']`, and the session loads. Passwords are never
-  stored or logged.
+- Accounts are owner-provisioned (`learn-cloudflare.md`). With no stored token
+  the login screen covers the app before the client module runs; username and
+  password post to `/login`, the token goes to `localStorage['birds.token']`,
+  and the session loads. Passwords are never stored or logged.
 - A `401` from any Worker call clears the token, closes the drawer and returns
   to the login screen with "Your session expired. Sign in again."; the
   selected session is kept. The session bar shows the account name and a
@@ -104,11 +88,11 @@ mocks in `learn/design/`. Type colours are provisional.
   decoded from the token for display only.
 - The login card is LTR and separate from the Hebrew-major card surface. A
   frame of fourteen illustrations surrounds it: four above, four below and
-  three on each side, each with its Latin name above it. Seven of them are
-  mirrored horizontally for the composition (CSS only; the credit says
-  "some mirrored"). The bottom row sits above
-  the page edge, close under the card. The CC BY credit is repeated on the
-  login card, since the app footer is hidden.
+  three on each side, each with its Latin name above it. Seven are mirrored
+  horizontally for the composition (CSS only; the credit says "some
+  mirrored"). The bottom row sits above the page edge, close under the card.
+  The CC BY credit is repeated on the login card, since the app footer is
+  hidden.
 
 ## Guide
 
@@ -120,10 +104,8 @@ mocks in `learn/design/`. Type colours are provisional.
   Closing an auto-opened guide returns focus to Next when it is enabled,
   otherwise to `Guide`; a guide opened from the button returns to the button.
 - The manual is the single source: `learn-web-build` renders
-  `learn/USER-MANUAL.md` to `build/web/user-guide.html`, and the client fetches
-  that fragment the first time the guide is opened. The renderer covers
-  headings, lists, tables, code, `**`/`_` emphasis and a small raw-tag
-  allowlist that includes `<mark>`.
+  `learn/USER-MANUAL.md` to `build/web/user-guide.html`; the client fetches
+  that fragment the first time the guide is opened.
 
 ## Card face
 
@@ -162,12 +144,7 @@ mocks in `learn/design/`. Type colours are provisional.
   so the next Check is a normal Worker redo. During a retry the centre remains
   Check with the second attempt. Previous and Next stay available. After a
   final check, focus moves to Next when it is enabled.
-- The timeline's forward arrow and the card's Next use the same advance.
-- C and F reserve three answer rows with the input in the middle row. A first
-  wrong moves up, the second turns the input row into a wrong line and puts
-  the correct answer below; a near miss stays in the input row with the
-  correct answer below. C and F reserve a status line; R reserves its hint
-  line.
+- C and F reserve a status line; R reserves its hint line.
 - C's scaffold is the input: the caret sits before each slot's letter,
   including hinted letters; any key is accepted and the caret advances,
   Backspace steps back without deleting hints, and the arrows move the caret.
@@ -224,9 +201,8 @@ mocks in `learn/design/`. Type colours are provisional.
   covered.
 - Completion slides the row one place under the centre; 300 ms; reduced-motion
   jumps. The main card follows the focus.
-- A history card is redoable. A correct/advance redo leaves the future; a wrong
-  redo follows two attempts: the first retries in place, the second resets the
-  cards after it.
+- A history card is redoable; redo follows the Worker two-attempt rules in
+  `learn-reference.md`.
 
 ## Progress
 
@@ -235,10 +211,11 @@ mocks in `learn/design/`. Type colours are provisional.
 
 ## Sessions
 
-- Created from a search scope; the `Session` action at the search level creates
-  an unnamed session, selects it and loads it. The panel's `Session` action
-  uses the selected part. Names are unique; duplicate criteria are allowed.
-- `default` always exists and is protected. An unnamed session shows its id.
+- Created from a search scope; the `Session` action creates a session (named
+  from `created_from` by default) and selects it. The panel action uses the
+  selected part. Names and duplicate criteria follow `learn-reference.md`.
+- `default` always exists and is protected. An explicitly unnamed session
+  shows its id.
 - The selected session is browser-local; switching goes to the current card.
 - Active cap comes from the session (default 7); shown, not editable.
 - Drawer sort: name and last visited, each toggling direction; `default` first.
@@ -247,24 +224,21 @@ mocks in `learn/design/`. Type colours are provisional.
   the id, name, filter and settings stay, and the card plan starts again from
   the current catalog. The line is LTR, so its full stop stays at the end in
   the RTL page.
-- Completed panel (pending): name, 100%, birds learned, completed cards, last
-  visited; switch, delete, new search.
 
 ## Search
 
-- One input; only the Session action is shown. Series/card-run actions return
-  with the future non-session series.
+- One input; only the Session action is shown. Non-session series and one-off
+  card runs are future work.
 - Results table: Latin, Order, Family, English, Hebrew; held left; column
   order movable and browser-local.
 - The selected row fills a 380–460 px panel: names, part chips, the create
-  action pinned at the bottom, full-height illustration at the right. Parts wrap;
-  when the panel is short the parts chip row scrolls internally so the create
-  block stays visible. At the 160px floor the selected panel itself scrolls
-  instead of clipping.
+  action pinned at the bottom, full-height illustration at the right. Parts
+  wrap; when the panel is short the parts chip row scrolls internally so the
+  create block stays visible. At the 160 px floor the selected panel itself
+  scrolls instead of clipping.
 - Query actions bind to the executed query; token actions bind to the selected
-  token. Only `Session` is present. Session filters are identity-only; a
-  meaning-only search cannot create a session.
-- Non-session series (including one-off card runs) are future work.
+  token. Session filters are identity-only; a meaning-only search cannot
+  create a session.
 
 ## Landing
 
@@ -272,11 +246,9 @@ Valid token → the selected session's current card. No token, or a token the
 Worker rejects, → the login screen. Non-session series will not be restored
 after reload or tab close.
 
-The public client is `https://regevran.github.io/birds/`, published from
-`build/site/web` by `.github/workflows/pages.yml`; its API base is the deployed
-Worker.
-
 ## Open
 
 - Non-session series from search results; create-or-switch; settings; error
   surfaces; reader; manual list building; live search vs Enter.
+- Completed-session panel: name, 100%, birds learned, completed cards, last
+  visited; switch, delete, new search.

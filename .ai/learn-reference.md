@@ -36,7 +36,6 @@ the etymology of Latin names. No timer; progress is saved and resumed.
 - E options are deduplicated by gloss; any element with the chosen gloss is
   accepted.
 - Wrong R/C/F: one retry, then reveal. Near miss: reveal and soft return.
-- The browser L face omits the CLI bridge; the parts carry the glosses.
 
 ### Latin grading
 
@@ -83,8 +82,8 @@ shows per-word marks. Hebrew/English grading is later.
 - Two clients on one session see each other's progress; a stale write is
   `412`. The session owns the single `pending_retry` record and the per-card
   `drafts`; cards and clients do not store attempts. Worker-side check/redo
-  mechanics and navigation are in `learn-cloudflare.md`; endpoint shapes are
-  in `learn/WORKER-API.md`.
+  and navigation mechanics are in `learn/WORKER-API.md`; storage and state are
+  in `learn-cloudflare.md`.
 - Correct/advance redo records only. Wrong redo follows the same two attempts
   as a live card: first wrong retries in place, second wrong truncates after
   the card, pours invalidated cards back into their pending groups and
@@ -106,13 +105,7 @@ shows per-word marks. Hebrew/English grading is later.
 ## Series
 
 Cards are independent. A series supplies membership, ordering, persistence,
-progression and completion. Sessions are the only series instance for now; the
-former stateless card views, answers and card runs were removed in November
-2026. Future series can cover a single card for one bird up to the entire list.
+progression and completion. Sessions are the only series instance for now.
+Future series can cover a single card for one bird up to the entire list.
 The chain is the session's order; other orders (R→C, R→E) are future series,
 not different card types.
-
-## Deferred
-
-Passing/mastery and V reviews were removed in November 2026; replay a bird in
-a new session. Hints are future.
