@@ -769,14 +769,14 @@ body.keyboard-open .sticker .plate { height: 92px; }
   letter-spacing: .01em; color: var(--text-muted); text-align: center;
 }
 .mobile-credit a { color: inherit; text-underline-offset: 2px; }
+/* Status line lives in the shell above the credit, so it never covers the
+ * pinned card foot/navigation or the search results. */
 .status {
-  position: fixed; left: 12px; right: 12px;
-  bottom: calc(30px + env(safe-area-inset-bottom, 0px));
-  z-index: 60; padding: 8px 10px;
-  border: 1px solid var(--line); border-radius: var(--small-radius);
+  flex: none; padding: 8px 12px;
+  border-top: 1px solid var(--line);
   background: var(--cream); color: var(--ochre);
   font-family: var(--font-chrome); font-size: 11px; letter-spacing: .02em;
-  text-align: center; display: none;
+  text-align: center; overflow-wrap: anywhere; display: none;
 }
 .status.visible { display: block; }
 

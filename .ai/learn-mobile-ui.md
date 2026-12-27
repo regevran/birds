@@ -79,6 +79,9 @@ Portrait-first; the Worker API and window rules do not change.
   closes the sheet. Search results and selection survive tab switches.
 - Keyboard and safe areas: `100dvh` with safe-area insets; the foot stays
   above the virtual keyboard.
+- Status line: the mobile status message sits in the shell flow just above
+  the credit, so it never overlays the pinned card foot/navigation or search
+  results (fixed bottom toasts covered Prev/Next on phones).
 - Credit: a compact one-line credit is pinned at the bottom on phones; the
   login card keeps its credit line.
 - Login: the existing 900 px rule hides the side bird columns; phone rows
