@@ -31,6 +31,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build poppler-utils
 
+      - name: Install Python build packages
+        run: python3 -m pip install Pillow
+
       - name: Build site
         run: cmake --workflow --preset site
 

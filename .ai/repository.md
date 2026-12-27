@@ -58,7 +58,8 @@ default`, build with `cmake --build build`, and use
   `desktop.html` and `mobile.html` (not the root selector), renders
   `USER-MANUAL.md` to `user-guide.html`, and generates
   `assets/icons/favicon-{16,32,48}.png` plus `apple-touch-icon.png` from
-  `book/data/assets/logo_circle.png` via `learn/tools/build_favicon.py`.
+  `book/data/assets/logo_circle.png` via `learn/tools/build_favicon.py`
+  (requires Pillow; installed in the Pages workflow).
 
 ## Status (2026-12-27)
 

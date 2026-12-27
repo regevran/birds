@@ -56,7 +56,8 @@ remote by configuration, no offline mode, no sample data.
    writes 16/32/48 px transparent favicons plus a 180 px gold-backed
    `apple-touch-icon.png` under `build/web/assets/icons/`. `index.html`,
    `desktop.html` and `mobile.html` link them; no new image binary lives under
-   `learn/web/`.
+   `learn/web/`. The tool needs Pillow (`python3 -m pip install --user Pillow`);
+   the Pages workflow installs it.
 7. Illustrations: `cmake --build build --target learn-web-illustrations` then
    `cmake --build build --target learn-web-illustrations-deploy-local`. The
    client loads them from `<birds-api>/media/illustrations/<version>/...`; the
