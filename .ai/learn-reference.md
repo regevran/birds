@@ -74,7 +74,9 @@ shows per-word marks. Hebrew/English grading is later.
   shuffled with a stored seed → initial queue. Regular + introduced by
   default; accidental and historical are opt-in.
 - `created_from` is the Worker-formatted search/criteria at creation, read-only;
-  `default` has none.
+  `default` has none. Creating a session with `name` omitted defaults to that
+  same text; collisions are numbered ` (2)`, ` (3)`, ...; explicit `null` stays
+  unnamed.
 - Schema v2 only; no migration.
 - Rename changes the name only. Delete removes any non-`default`; a vanished
   selection falls back to `default`.

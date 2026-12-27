@@ -958,6 +958,44 @@ test("session names are unique and unnamed sessions are allowed", async () => {
   assert.equal(unnamedAgain.session.name, null);
 });
 
+test("an omitted name defaults to the formatted origin", async () => {
+  const env = makeEnv();
+  const token = await tokenFor();
+  const createFromSearch = () =>
+    appRequest(env, token, "/app/sessions", {
+      method: "POST",
+      body: { filter: { search: SPECIES, statuses: ["accidental"] } },
+    });
+
+  const base = `search "${SPECIES}" · status: accidental`;
+  const first = await createFromSearch();
+  assert.equal(first.status, 201);
+  assert.equal(first.document.session.name, base);
+  assert.equal(first.document.session.created_from, base);
+
+  const second = await createFromSearch();
+  assert.equal(second.status, 201);
+  assert.equal(second.document.session.name, `${base} (2)`);
+  assert.equal(second.document.session.created_from, base);
+
+  const reserved = await createSession(env, token, { name: `${base} (3)` });
+  assert.equal(reserved.session.name, `${base} (3)`);
+  const third = await createFromSearch();
+  assert.equal(third.status, 201);
+  assert.equal(third.document.session.name, `${base} (4)`);
+
+  const explicitNull = await createSession(env, token, { name: null });
+  assert.equal(explicitNull.session.name, null);
+
+  const noCriteria = await appRequest(env, token, "/app/sessions", {
+    method: "POST",
+    body: { filter: { statuses: [] }, settings: { active_cap: 1 } },
+  });
+  assert.equal(noCriteria.status, 201);
+  assert.equal(noCriteria.document.session.name, null);
+  assert.equal(noCriteria.document.session.created_from, null);
+});
+
 test("a filter with no eligible birds is rejected", async () => {
   const env = makeEnv();
   const token = await tokenFor();

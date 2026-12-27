@@ -90,6 +90,25 @@ function duplicateNameMessage(name, existing) {
   );
 }
 
+/* Default names reuse the formatted created_from text; duplicates get a
+ * numeric suffix: 'search "acro"', 'search "acro" (2)', ... */
+function unusedDefaultName(base, sessions) {
+  const taken = new Set(
+    sessions
+      .map(({ document }) => sessionNameKey(document.name))
+      .filter(Boolean),
+  );
+  if (!taken.has(base.toLowerCase())) {
+    return base;
+  }
+  for (let counter = 2; ; counter += 1) {
+    const candidate = `${base} (${counter})`;
+    if (!taken.has(candidate.toLowerCase())) {
+      return candidate;
+    }
+  }
+}
+
 async function readJsonObject(bucket, key) {
   const object = await bucket.get(key);
   if (!object) {
@@ -477,7 +496,8 @@ async function listSessions(env, identity, cors) {
 
 async function createSessionRequest(env, identity, request, cors) {
   const body = requireObjectBody(await readJson(request));
-  const name = requestSessionName(body.name);
+  const requestedName = requestSessionName(body.name);
+  const useDefaultName = body.name === undefined;
   let seed;
   if (body.seed !== undefined) {
     seed = Number(body.seed);
@@ -488,22 +508,23 @@ async function createSessionRequest(env, identity, request, cors) {
   const profile = await loadProfile(env, identity);
   await ensureDefaultSession(env, identity, profile);
 
-  if (name !== null) {
-    const wanted = name.toLowerCase();
-    const existing = (await loadSessions(env, identity)).find(
+  const existingSessions = await loadSessions(env, identity);
+  if (requestedName !== null) {
+    const wanted = requestedName.toLowerCase();
+    const existing = existingSessions.find(
       ({ document }) => sessionNameKey(document.name) === wanted,
     );
     if (existing) {
       throw new HttpError(
         409,
         "session_name_taken",
-        duplicateNameMessage(name, existing),
+        duplicateNameMessage(requestedName, existing),
       );
     }
   }
 
   const session = createSession(catalog, profile.document, {
-    name,
+    name: requestedName,
     filter: body.filter,
     settings: body.settings ?? profile.document.settings,
     seed,
@@ -515,6 +536,10 @@ async function createSessionRequest(env, identity, request, cors) {
       "empty_pool",
       "no eligible birds match this filter",
     );
+  }
+
+  if (useDefaultName && session.created_from) {
+    session.name = unusedDefaultName(session.created_from, existingSessions);
   }
 
   await writeJsonObject(

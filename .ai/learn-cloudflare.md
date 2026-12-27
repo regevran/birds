@@ -1,6 +1,6 @@
 # Progress Worker
 
-Status: implemented; 116 Node tests. The v2 Worker and the v2 `users.json` are
+Status: implemented; 117 Node tests. The v2 Worker and the v2 `users.json` are
 deployed (2026-12-03). The Worker provides `/fs` (scoped files) and `/app`
 (trainer). The browser uses the window API; the Python CLI
 still targets the removed session routes and is intentionally broken until a
@@ -43,7 +43,8 @@ images only. Images are not committed; the source is pinned in
 (`active_cap` default 7), `global_counter`. No mastery table.
 
 `session.json`: identity, `skill`, `status`, `filter` (families, orders,
-genera, statuses, search), `created_from`, settings, seed, initial pool,
+genera, statuses, search), `created_from` (also the default name when created
+without one), settings, seed, initial pool,
 `pending` (ordered per-bird groups), `queue` (unseen; `queue[0]` is current),
 `history` (`{card, result, at}`), `pending_retry` (the one card whose first
 attempt was just missed, with its retry feedback, or `null`) and `drafts` (a

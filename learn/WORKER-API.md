@@ -485,7 +485,7 @@ Request fields:
 
 | Field | Meaning |
 |---|---|
-| `name` | optional display name; omit or use `null` for an unnamed session |
+| `name` | optional display name; omit to default to the formatted origin (`created_from`, numbered ` (2)`, ` (3)`, ... on collision); use `null` for an unnamed session |
 | `filter.families` | family names, AND with the other filters |
 | `filter.orders` | order names |
 | `filter.genera` | genus names |
@@ -497,7 +497,10 @@ Request fields:
 Only birds with Hebrew are eligible. A bird can appear in a new session even if it was completed before.
 If no birds match, the response is `422 empty_pool`. A supplied name is
 trimmed and must be unique among the profile's sessions; a duplicate returns
-`409 session_name_taken`.
+`409 session_name_taken`. When `name` is omitted, the Worker names the session
+after its formatted origin (`created_from`), e.g. `search "acrocephalus-agricola"`;
+a colliding default name gets a numeric suffix (` (2)`, ` (3)`, ...). If the
+filter has no formatted origin the session stays unnamed.
 
 Response `201` is the window at the current card; its shape is described under
 `GET /app/sessions/<id>`. Creating a session does not change what any client

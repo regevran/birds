@@ -42,7 +42,8 @@ in the canonical files; superseded drafts are in git history.
   bird's chain. Progress is the share of the session's birds with no pending
   or queued cards; `global_counter` is the shared scheduling seed.
 - A session stores the Worker-formatted `created_from` and `active_cap`; both
-  are shown read-only.
+  are shown read-only. A session created without a name defaults to its
+  `created_from` text (numbered on collision); explicit `null` stays unnamed.
 - Sessions save progress; session filters match identity only. Stateless card
   views, grading and card runs were removed in November 2026.
 - Cards are independent; sessions are the current series instance. The chain
