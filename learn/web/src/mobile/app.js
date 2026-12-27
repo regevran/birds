@@ -23,6 +23,9 @@ import {
   formatDate,
   formatVisited,
   groupParts,
+  highlight,
+  matchNote,
+  searchTerms,
 } from "../shared/format.js";
 import { illustration } from "../shared/media.js";
 import {
@@ -75,6 +78,15 @@ import {
   submitRecognize,
   switchToSession,
 } from "../shared/session.js";
+import {
+  HEBREW_KINDS,
+  PART_KINDS,
+  createSessionFromSearch,
+  resetSearch,
+  runSearch,
+  selectSearchBird,
+  selectSearchToken,
+} from "../shared/search.js";
 
 /* Mobile-only view state. */
 const view = {
@@ -281,17 +293,36 @@ async function startSession({ showGuide = false } = {}) {
   }
 }
 
-/* Keep the answer surface visible above the on-screen keyboard. */
+/* Keep the answer surface visible above the on-screen keyboard. A second
+ * pass after the keyboard finishes animating covers slower phones. */
+function activeAnswerTarget() {
+  const active = document.activeElement;
+  if (!active || !active.matches?.(".f-input, .c-hidden-input")) {
+    return null;
+  }
+  return active.classList.contains("c-hidden-input")
+    ? document.querySelector("#card .c-scaffold")
+    : active;
+}
+
 function keepVisible(element) {
   window.setTimeout(() => {
     element.scrollIntoView({ block: "center", inline: "nearest" });
   }, 60);
+  window.setTimeout(() => {
+    if (activeAnswerTarget()) {
+      element.scrollIntoView({ block: "center", inline: "nearest" });
+    }
+  }, 350);
 }
 
 /* Tabs: both panes stay mounted; switching only toggles visibility, so the
  * card, drafts and (later) search results survive a switch. */
 function setActiveTab(tab) {
   const active = tab === "search" ? "search" : "learn";
+  if (active !== "search") {
+    closeSheet(false);
+  }
   view.activeTab = active;
   const learnTab = $("#tab-learn");
   const searchTab = $("#tab-search");
@@ -851,7 +882,7 @@ function renderConstructCard(element, current) {
         <div class="c-scaffold" tabindex="-1" role="group" aria-label="Latin answer scaffold" style="--c-slot-w:${layout.slotWidth}px;--c-slot-font:${slotFont}px">
           ${constructScaffoldHtml(layout, model)}
         </div>
-        <input class="c-hidden-input" id="c-input" type="text" inputmode="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Latin answer" value="">
+        <input class="c-hidden-input" id="c-input" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Latin answer" value="">
         <div class="${status.className}" aria-live="polite">${status.html}</div>
       </div>
     </div>
@@ -1367,6 +1398,186 @@ async function handleRowAction(id, action) {
   }
 }
 
+/* Search tab: full-width input, query action, result rows and the selected
+ * bird bottom sheet. Behaviour (search, selection, session creation) lives in
+ * ../shared/search.js; this file renders it for phones. */
+let searchTimer = 0;
+
+function clearSearch() {
+  window.clearTimeout(searchTimer);
+  const input = $("#search-input");
+  if (input && input.value !== "") {
+    input.value = "";
+  }
+  resetSearch();
+}
+
+function renderEmptySearch() {
+  const results = $("#results");
+  if (results) {
+    results.innerHTML =
+      '<div class="results-empty">Type to search birds.</div>';
+  }
+  closeSheet(false);
+  updateQueryActions();
+}
+
+function updateQueryActions() {
+  const button = $("#q-session");
+  if (button) {
+    button.disabled = state.search.query.trim() === "";
+  }
+}
+
+function onSearchInput(event) {
+  window.clearTimeout(searchTimer);
+  const query = event.target.value;
+  if (query.trim() === "") {
+    clearSearch();
+    return;
+  }
+  searchTimer = window.setTimeout(() => {
+    runSearch(query);
+  }, 220);
+}
+
+function renderResults() {
+  const container = $("#results");
+  if (!container) {
+    return;
+  }
+  const scroll = container.scrollTop;
+  const birds = state.search.birds;
+  if (birds.length === 0) {
+    container.innerHTML =
+      '<div class="results-empty">No birds match this search.</div>';
+    return;
+  }
+  const terms = searchTerms(state.search.query);
+  container.innerHTML = birds
+    .map(
+      (bird, index) => `
+    <button class="result-row${bird === state.search.selected ? " selected" : ""}" type="button" data-index="${index}">
+      <span class="result-main">
+        <span class="r-latin ltr">${highlight(bird.latin, terms)}</span>
+        <span class="r-he he">${highlight(bird.hebrew ?? "", terms)}</span>
+      </span>
+      <span class="result-sub">
+        <span class="r-en ltr">${highlight(bird.english ?? "", terms)}</span>
+        <span class="r-tax ltr">${highlight(bird.family, terms)} · ${highlight(bird.order, terms)}</span>
+      </span>
+      ${matchNote(bird, terms)}
+    </button>`,
+    )
+    .join("");
+  container.scrollTop = scroll;
+  for (const row of container.querySelectorAll(".result-row")) {
+    row.addEventListener("click", () => {
+      selectSearchBird(birds[Number(row.dataset.index)]);
+      openSheet();
+    });
+  }
+}
+
+function renderPanel() {
+  const bird = state.search.selected;
+  const panel = $("#panel");
+  const plate = $("#sheet-plate");
+  if (!panel || !plate) {
+    return;
+  }
+  if (!bird) {
+    panel.innerHTML = "";
+    plate.innerHTML = "";
+    return;
+  }
+  const tokens = bird.tokens ?? [];
+  if (!state.selectedToken && tokens.length > 0) {
+    state.selectedToken = tokens[0];
+  }
+  const selected = state.selectedToken;
+  const info = panel.querySelector(".panel-info");
+  const scroll = info ? info.scrollTop : 0;
+  plate.innerHTML = illustration(
+    bird.species_id,
+    bird.english ?? bird.latin,
+  );
+  panel.innerHTML = `
+    <div class="panel-info">
+      <span class="panel-kicker">selected bird</span>
+      <div class="panel-latin ltr">${escapeHtml(bird.latin)}</div>
+      <div class="panel-common"><span class="en ltr">${escapeHtml(bird.english ?? "")}</span> · <span class="he">${escapeHtml(bird.hebrew ?? "")}</span></div>
+      <span class="panel-label panel-label--parts">parts</span>
+      <div class="token-row">
+        ${tokens
+          .map((token, index) => {
+            const classes = ["token"];
+            if (PART_KINDS.has(token.kind)) {
+              classes.push("token--part");
+            }
+            if (HEBREW_KINDS.has(token.kind)) {
+              classes.push("he");
+            }
+            if (
+              selected &&
+              token.kind === selected.kind &&
+              token.text === selected.text
+            ) {
+              classes.push("selected");
+            }
+            return `<button class="${classes.join(" ")}" type="button" data-index="${index}">${escapeHtml(token.text)}</button>`;
+          })
+          .join("")}
+      </div>
+    </div>
+    <div class="panel-create">
+      <span class="panel-label">create from <b class="sel-name">${escapeHtml(selected?.text ?? "—")}</b></span>
+      <button class="create-btn create-btn--session" type="button" ${selected ? "" : "disabled"}><span class="dot dot--neutral"></span>Session</button>
+    </div>`;
+  const nextInfo = panel.querySelector(".panel-info");
+  if (nextInfo) {
+    nextInfo.scrollTop = scroll;
+  }
+  for (const button of panel.querySelectorAll(".token")) {
+    button.addEventListener("click", () => {
+      selectSearchToken(tokens[Number(button.dataset.index)]);
+    });
+  }
+  panel
+    .querySelector(".create-btn--session")
+    .addEventListener("click", () => {
+      if (selected) {
+        createSessionFromSearch(selected.text);
+      }
+    });
+}
+
+function openSheet() {
+  if (!state.search.selected) {
+    return;
+  }
+  const sheet = $("#bird-sheet");
+  renderPanel();
+  sheet.hidden = false;
+  $("#sheet-scrim").hidden = false;
+  $("#sheet-close").focus({ preventScroll: true });
+}
+
+function closeSheet(restoreFocus = true) {
+  const sheet = $("#bird-sheet");
+  if (!sheet || sheet.hidden) {
+    return;
+  }
+  sheet.hidden = true;
+  $("#sheet-scrim").hidden = true;
+  if (restoreFocus) {
+    const target =
+      document.querySelector("#results .result-row.selected") ??
+      $("#search-input");
+    target?.focus({ preventScroll: true });
+  }
+}
+
 /* Guide: full-screen modal fetched from the built user manual. */
 let guideHtml = null;
 let guideAutoOpened = false;
@@ -1457,7 +1668,17 @@ function syncViewport() {
   const typing =
     coarse &&
     Boolean(active && active.matches?.(".f-input, .c-hidden-input"));
-  document.body.classList.toggle("keyboard-open", shrunk || typing);
+  const wasOpen = document.body.classList.contains("keyboard-open");
+  const isOpen = shrunk || typing;
+  document.body.classList.toggle("keyboard-open", isOpen);
+  if (isOpen && !wasOpen) {
+    window.setTimeout(() => {
+      activeAnswerTarget()?.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+      });
+    }, 320);
+  }
 }
 
 function scheduleViewport() {
@@ -1471,13 +1692,36 @@ async function boot() {
     focusNext: focusNextIfAvailable,
     showStatus,
     clearStatus,
-    sessionCreated: () => setActiveTab("learn"),
+    renderResults,
+    renderPanel,
+    updateQueryActions,
+    renderEmptySearch,
+    sessionCreated: () => {
+      closeSheet(false);
+      setActiveTab("learn");
+    },
   });
   setUnauthorizedHandler(handleUnauthorized);
   view.drawerSort = readDrawerSort();
+  renderEmptySearch();
 
   $("#tab-learn").addEventListener("click", () => setActiveTab("learn"));
   $("#tab-search").addEventListener("click", () => setActiveTab("search"));
+  $("#search-input").addEventListener("input", onSearchInput);
+  $("#search-input").addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      clearSearch();
+    }
+  });
+  $("#search-clear").addEventListener("click", clearSearch);
+  $("#q-session").addEventListener("click", () => {
+    const query = state.search.query.trim();
+    if (query) {
+      createSessionFromSearch(query);
+    }
+  });
+  $("#sheet-close").addEventListener("click", () => closeSheet());
+  $("#sheet-scrim").addEventListener("click", () => closeSheet());
 
   $("#session-switch").addEventListener("click", () => {
     if (view.drawerOpen) {
@@ -1507,6 +1751,11 @@ async function boot() {
       closeGuide();
       return;
     }
+    const sheet = $("#bird-sheet");
+    if (sheet && !sheet.hidden) {
+      closeSheet();
+      return;
+    }
     if (!view.drawerOpen) {
       return;
     }
@@ -1519,8 +1768,17 @@ async function boot() {
   });
 
   let constructResizeTimer = 0;
+  let lastWidth = window.innerWidth;
   window.addEventListener("resize", () => {
     scheduleViewport();
+    /* Re-measure the C scaffold only when the width changes (orientation),
+     * not when the on-screen keyboard changes the height: re-rendering the
+     * card would recreate the hidden input and drop keyboard focus. */
+    const width = window.innerWidth;
+    if (width === lastWidth) {
+      return;
+    }
+    lastWidth = width;
     window.clearTimeout(constructResizeTimer);
     constructResizeTimer = window.setTimeout(() => {
       const current = focusEntry();
@@ -1530,6 +1788,7 @@ async function boot() {
     }, 120);
   });
   window.visualViewport?.addEventListener("resize", scheduleViewport);
+  window.visualViewport?.addEventListener("scroll", scheduleViewport);
   document.addEventListener("focusin", scheduleViewport);
   document.addEventListener("focusout", () => {
     window.setTimeout(scheduleViewport, 0);

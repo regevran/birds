@@ -24,8 +24,8 @@ implemented. Settings, reader and non-session series remain.
   HTML (`mobile.html`), CSS (`assets/css/mobile/`) and controller; it reuses
   only the shared core and the palette tokens in
   `assets/css/shared/palette.css`. No desktop CSS media-query switch cases.
-  Shell, drawer, guide, login and the L/E/R/C/F faces are implemented; the
-  Search pane is a placeholder (`learn-mobile-ui.md`).
+  Shell, drawer, guide, login, the L/E/R/C/F faces and the Search tab with
+  its bottom sheet are implemented (`learn-mobile-ui.md`).
 - `learn/web/index.html` is the selector: at load it sends the visitor to
   `desktop.html` or `mobile.html` (mobile at ≤ 820 px, or a coarse pointer
   with a viewport height ≤ 500 px; `?view=desktop|mobile` overrides for

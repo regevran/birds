@@ -1,15 +1,36 @@
 # Mobile browser client
 
-Status (2026-12-27): shell, login, compact session bar, Learn/Search tabs,
-card frame and the L/E/R/C/F mobile faces are implemented in
-`learn/web/src/mobile/app.js` + `assets/css/mobile/mobile.css` over the shared
-core. The Search pane is still a placeholder; search rows and the bottom sheet
-(slice 5) and the remaining keyboard/safe-area/login polish (slice 6) follow.
-The mobile client is a separate view client (own HTML, CSS and controllers)
-over the shared browser core in `learn/web/src/shared/`; the desktop client
-stays in `learn/web/src/desktop/`. The phone layout applies at ≤ 820 px CSS
-width (or a coarse pointer with a short viewport); desktop above it is
-unchanged. Portrait-first; the Worker API and window rules do not change.
+Status (2026-12-27): implemented in `learn/web/src/mobile/app.js` +
+`assets/css/mobile/mobile.css` over the shared core — shell, login, compact
+session bar, Learn/Search tabs, card frame, L/E/R/C/F faces, Search tab with
+bottom sheet, drawer, guide, credit, and slice 6 polish (44 px touch targets,
+keyboard/viewport handling, 320 px checks, login row tweaks). Real-device
+validation is pending. The mobile client is a separate view client (own HTML,
+CSS and controllers) over the shared browser core in
+`learn/web/src/shared/`; the desktop client stays in
+`learn/web/src/desktop/`. The phone layout applies at ≤ 820 px CSS width (or a
+coarse pointer with a short viewport); desktop above it is unchanged.
+Portrait-first; the Worker API and window rules do not change.
+
+## Polish notes
+
+- Touch targets are at least 44 px (session switch, tabs, clear/query action,
+  tokens, sheet close, create, drawer sort/actions, foot icons, check).
+- Viewport height follows `visualViewport` into `--app-height` (with a 100vh
+  fallback); `interactive-widget=resizes-content` is set on the viewport.
+  The `keyboard-open` class is set when the visual viewport shrinks or a
+  coarse pointer focuses a C/F input; the illustration plate shrinks to
+  92 px while typing and the answer surface is scrolled into view after the
+  keyboard animation.
+- Height-only resizes (Android keyboard) never rebuild the C scaffold; only
+  a width change (orientation) re-measures it, so keyboard focus survives.
+- Scroll areas use `overscroll-behavior: contain`; buttons use
+  `touch-action: manipulation`; C/F inputs set `enterkeyhint="done"`,
+  autocorrect off and 16 px+ font size.
+- Checked at 320×568 and 390×844 with real device emulation (coarse pointer,
+  DPR 2): no horizontal page overflow on L/E/R/C/F, search, sheet, drawer or
+  login; login hides the bottom bird row under 620 px height and all birds
+  under 460 px.
 
 ## Layout and behaviour
 
@@ -53,6 +74,9 @@ unchanged. Portrait-first; the Worker API and window rules do not change.
   stays desktop-only. Tapping a row opens a bottom sheet with the
   illustration on top, names, part tokens and the create action pinned at
   the bottom; results stay visible behind it and the selection stays marked.
+  X, the scrim and Escape close the sheet; focus returns to the selected row.
+  Creating from the sheet token or the query action switches to Learn and
+  closes the sheet. Search results and selection survive tab switches.
 - Keyboard and safe areas: `100dvh` with safe-area insets; the foot stays
   above the virtual keyboard.
 - Credit: a compact one-line credit is pinned at the bottom on phones; the
@@ -63,7 +87,5 @@ unchanged. Portrait-first; the Worker API and window rules do not change.
 
 ## Open
 
-- Slice 5: Search tab (input, result rows, bottom sheet, create session and
-  switch to Learn).
-- Slice 6: keyboard/safe-area tuning, login bird row polish, viewport checks
-  on real devices. See `decisions.md` and `TODO.md`.
+- Real-device validation on a phone (iOS Safari / Android Chrome); the
+  `TODO.md` mobile item stays open until then. See `decisions.md`.

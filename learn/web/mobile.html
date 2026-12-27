@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="birds-api" content="http://localhost:8787">
 <meta name="birds-media-version" content="v1">
 <title>Birds trainer</title>
@@ -67,7 +67,23 @@
   </main>
 
   <section class="pane pane--search" id="pane-search" role="tabpanel" aria-labelledby="tab-search" hidden>
-    <div class="search-placeholder">Search is coming in the next slice.</div>
+    <div class="search-head">
+      <div class="search-bar">
+        <input class="search-input" id="search-input" type="search" placeholder="Latin, English or Hebrew" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-label="Search birds">
+        <button class="search-clear" id="search-clear" type="button" aria-label="Clear search" title="Clear search">×</button>
+      </div>
+      <div class="search-actions">
+        <span class="q-label">this search</span>
+        <button class="q-session" id="q-session" type="button" disabled><span class="dot dot--neutral"></span>Session</button>
+      </div>
+    </div>
+    <div class="results" id="results"></div>
+    <div class="sheet-scrim" id="sheet-scrim" hidden></div>
+    <section class="bird-sheet" id="bird-sheet" role="dialog" aria-modal="true" aria-label="Selected bird" hidden>
+      <button class="sheet-close" id="sheet-close" type="button" aria-label="Close bird details">×</button>
+      <figure class="panel-sticker"><div class="plate" id="sheet-plate"></div></figure>
+      <div class="sheet-panel" id="panel"></div>
+    </section>
   </section>
 
   <footer class="mobile-credit" dir="ltr">

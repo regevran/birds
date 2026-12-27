@@ -59,11 +59,10 @@ in the canonical files; superseded drafts are in git history.
 - The illustration is always visible, F included, so picture→Latin is
   accepted. A reader speaks visible names (Latin required; English/Hebrew
   later).
-- Mobile (agreed 2026-12-27; shell and card faces implemented, search and
-  polish pending): phone layout at ≤ 820 px; top `Learn | Search` tabs with
-  both panes kept mounted; no timeline strip; the illustration sits at the top
-  of the card; search detail opens in a bottom sheet. Details:
-  `learn-mobile-ui.md`.
+- Mobile (implemented 2026-12-27, pending real-phone validation): phone
+  layout at ≤ 820 px; top `Learn | Search` tabs with both panes kept mounted;
+  no timeline strip; the illustration sits at the top of the card; search
+  detail opens in a bottom sheet. Details: `learn-mobile-ui.md`.
 - Browser clients share one DOM-free behaviour core
   (`learn/web/src/shared/`: Worker API, session/window/draft/check logic,
   card models, search, drawer actions); desktop and mobile are separate view

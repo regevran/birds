@@ -87,9 +87,10 @@ Workflows: `cmake --workflow --preset data|book`; help:
 - **Browser (mobile):** separate view client in `learn/web/src/mobile/` over
   the same shared core: login, compact session bar, Learn/Search tabs, mobile
   L/E/R/C/F faces (top illustration plate, touch C scaffold input), pinned
-  foot, drawer, guide and credit. Pending: search pane with bottom sheet
-  (slice 5), keyboard/login polish (slice 6), settings, reader and
-  non-session series (`learn-mobile-ui.md`).
+  foot, drawer, guide, credit, search result rows and the selected-bird
+  bottom sheet, touch-target/keyboard/viewport polish. Pending: real-phone
+  validation, settings, reader and non-session series
+  (`learn-mobile-ui.md`).
 - **Illustrations:** 565/565 generated and deployed to local and remote R2;
   the public media route is live in the deployed Worker.
 - Work: `TODO.md`.

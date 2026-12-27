@@ -94,5 +94,5 @@ results and selected-bird panel, session creation, drawer, Guide modal and
 completed-session restart. Illustrations load from the Worker's public media
 route; a persistent footer carries the CC BY credit. The mobile client is a
 separate view client over the same core: login, compact session bar, tabs,
-mobile L/E/R/C/F faces, drawer, guide and credit; its Search pane is still a
-placeholder.
+mobile L/E/R/C/F faces, search rows with a selected-bird bottom sheet, drawer,
+guide and credit.
