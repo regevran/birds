@@ -1,14 +1,15 @@
 # Mobile browser client
 
-Status (2026-12-27): design agreed; slice 2 landed the entry split —
-`learn/web/index.html` selects a client at load and `mobile.html` with
-`assets/css/mobile/mobile.css` is a placeholder page. Slices 3–6 (shell,
-card faces, search, drawer/guide/login) remain. The mobile client is a
-separate view client (own HTML, CSS and controllers) over the shared browser
-core in `learn/web/src/shared/`; the desktop client stays in
-`learn/web/src/desktop/`. The phone layout applies at ≤ 820 px CSS width (or a
-coarse pointer with a short viewport); desktop above it is unchanged.
-Portrait-first; the Worker API and window rules do not change.
+Status (2026-12-27): shell, login, compact session bar, Learn/Search tabs,
+card frame and the L/E/R/C/F mobile faces are implemented in
+`learn/web/src/mobile/app.js` + `assets/css/mobile/mobile.css` over the shared
+core. The Search pane is still a placeholder; search rows and the bottom sheet
+(slice 5) and the remaining keyboard/safe-area/login polish (slice 6) follow.
+The mobile client is a separate view client (own HTML, CSS and controllers)
+over the shared browser core in `learn/web/src/shared/`; the desktop client
+stays in `learn/web/src/desktop/`. The phone layout applies at ≤ 820 px CSS
+width (or a coarse pointer with a short viewport); desktop above it is
+unchanged. Portrait-first; the Worker API and window rules do not change.
 
 ## Layout and behaviour
 
@@ -41,7 +42,11 @@ Portrait-first; the Worker API and window rules do not change.
 - C on touch: the scaffold is a `div` driven by `keydown`, so a phone needs a
   hidden real input that takes focus on tap and feeds the same letter and
   caret logic. The scaffold measures its real available width on mobile and
-  keeps its internal horizontal scroll; clues scroll with it.
+  keeps its internal horizontal scroll; clues scroll with it. Implemented with
+  `beforeinput` (virtual keyboards), `keydown` (hardware keys) and an `input`
+  fallback; typing only repaints the scaffold so the keyboard stays open.
+  C/F inputs are not auto-focused on arrival on a phone; the user taps the
+  answer surface. After a check the card body scrolls to show the feedback.
 - Search: full-width input, then `this search` with the Session action.
   Results are full-width rows (Latin and Hebrew, then English, family, order
   and the matched note) instead of the five-column table; column reordering
@@ -58,6 +63,7 @@ Portrait-first; the Worker API and window rules do not change.
 
 ## Open
 
-- Implementation slices 3–6 (shell and tabs, card faces and touch scaffold,
-  search rows and bottom sheet, drawer/guide/login polish). See
-  `decisions.md` and `TODO.md`.
+- Slice 5: Search tab (input, result rows, bottom sheet, create session and
+  switch to Learn).
+- Slice 6: keyboard/safe-area tuning, login bird row polish, viewport checks
+  on real devices. See `decisions.md` and `TODO.md`.

@@ -9,13 +9,13 @@ remote by configuration, no offline mode, no sample data.
   `mobile.html` at load (mobile at ≤ 820 px or a coarse pointer with short
   height; `?view=desktop|mobile` overrides).
 - `desktop.html` — desktop client shell (loads `src/desktop/app.js`).
-- `mobile.html` — mobile client shell (placeholder until the mobile slices).
+- `mobile.html` — mobile client shell.
 - `src/shared/` — DOM-free behaviour used by every browser client: Worker
   API and token, session/window/draft/check logic, E/R/C/F card models,
   search, drawer ordering, formatting and bilingual copy.
 - `src/desktop/` — desktop views and controllers.
-- `src/mobile/` — planned separate mobile view client over the same shared
-  core (design in `../../.ai/learn-mobile-ui.md`).
+- `src/mobile/` — mobile views and controllers over the same shared core
+  (design in `../../.ai/learn-mobile-ui.md`).
 - `assets/css/shared/palette.css` — palette tokens shared by both clients.
 - `assets/css/desktop/` — desktop stylesheets; `assets/css/mobile/` — mobile
   stylesheets; `assets/illustrations.json` — illustrations manifest.
@@ -93,4 +93,6 @@ sign-out, designed L/E/R/C/F cards, fixed-centre look-ahead timeline, search
 results and selected-bird panel, session creation, drawer, Guide modal and
 completed-session restart. Illustrations load from the Worker's public media
 route; a persistent footer carries the CC BY credit. The mobile client is a
-separate view client over the same core and is not implemented yet.
+separate view client over the same core: login, compact session bar, tabs,
+mobile L/E/R/C/F faces, drawer, guide and credit; its Search pane is still a
+placeholder.

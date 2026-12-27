@@ -83,9 +83,13 @@ Workflows: `cmake --workflow --preset data|book`; help:
   timeline (check/advance), redo, completed-session restart, per-card drafts
   across E/R/C/F, and the Guide modal rendered from `USER-MANUAL.md`. Shared
   core has 19 Node tests (`learn-web-test`). Root `index.html` selects
-  `desktop.html` or `mobile.html` at load; mobile is a placeholder for now.
-  Pending: mobile client (design agreed, `learn-mobile-ui.md`), settings,
-  reader and non-session series.
+  `desktop.html` or `mobile.html` at load.
+- **Browser (mobile):** separate view client in `learn/web/src/mobile/` over
+  the same shared core: login, compact session bar, Learn/Search tabs, mobile
+  L/E/R/C/F faces (top illustration plate, touch C scaffold input), pinned
+  foot, drawer, guide and credit. Pending: search pane with bottom sheet
+  (slice 5), keyboard/login polish (slice 6), settings, reader and
+  non-session series (`learn-mobile-ui.md`).
 - **Illustrations:** 565/565 generated and deployed to local and remote R2;
   the public media route is live in the deployed Worker.
 - Work: `TODO.md`.

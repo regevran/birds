@@ -10,10 +10,104 @@
 <link rel="stylesheet" href="assets/css/mobile/mobile.css">
 </head>
 <body class="opt-b mobile">
-<main class="mobile-stub">
-  <h1 class="mobile-stub-brand">Birds trainer</h1>
-  <p class="mobile-stub-note">The mobile client is being built. Use the desktop client for now.</p>
-  <a class="mobile-stub-link" href="desktop.html?view=desktop">Open desktop view</a>
-</main>
+<div class="login-screen" id="login-screen" hidden>
+  <div class="login-scene">
+    <div class="login-birds login-birds--row" id="login-birds-top"></div>
+    <form class="login-card" id="login-form" dir="ltr">
+      <div class="login-brand">Birds trainer</div>
+      <p class="login-intro">Sign in to practise the Latin names of Israeli birds.</p>
+      <label class="login-field">
+        <span>Username</span>
+        <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label class="login-field">
+        <span>Password</span>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="login-error" id="login-error" role="alert"></p>
+      <button class="login-submit" id="login-submit" type="submit">Sign in</button>
+      <p class="login-credit">
+        Illustrations: <a href="https://birdalbum.com/" target="_blank" rel="noopener">Bird Album</a> /
+        <a href="https://github.com/alchaincyf/huashu-bird-sticker" target="_blank" rel="noopener">huashu-bird-sticker</a>,
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+        · some mirrored
+      </p>
+    </form>
+    <div class="login-birds login-birds--row login-birds--bottom" id="login-birds-bottom"></div>
+  </div>
+</div>
+<script>
+  // Show the login screen before the module runs, so an unauthenticated load
+  // never flashes the empty app. An invalid stored token is caught at boot.
+  if (!localStorage.getItem("birds.token")) {
+    document.getElementById("login-screen").hidden = false;
+    document.body.classList.add("is-login");
+  }
+</script>
+<div class="app" id="app">
+  <header class="sessionbar">
+    <button class="session-switch" id="session-switch" type="button" title="Sessions" aria-expanded="false" aria-controls="session-drawer">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      <span class="session-name">…</span>
+      <span class="caret">▾</span>
+    </button>
+    <div class="progress">
+      <span class="track"><span class="fill" id="progress-fill"></span></span>
+      <span class="pct" id="progress-pct">0%</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Trainer views">
+    <button class="tab active" id="tab-learn" type="button" role="tab" aria-selected="true" aria-controls="pane-learn">Learn</button>
+    <button class="tab" id="tab-search" type="button" role="tab" aria-selected="false" aria-controls="pane-search">Search</button>
+  </nav>
+
+  <main class="pane pane--learn" id="pane-learn" role="tabpanel" aria-labelledby="tab-learn">
+    <section class="card" id="card" style="--type: var(--t-L)"></section>
+  </main>
+
+  <section class="pane pane--search" id="pane-search" role="tabpanel" aria-labelledby="tab-search" hidden>
+    <div class="search-placeholder">Search is coming in the next slice.</div>
+  </section>
+
+  <footer class="mobile-credit" dir="ltr">
+    Illustration:
+    <a href="https://birdalbum.com/" target="_blank" rel="noopener">Bird Album</a> /
+    <a href="https://github.com/alchaincyf/huashu-bird-sticker" target="_blank" rel="noopener">huashu-bird-sticker</a>,
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+    · some mirrored
+  </footer>
+
+  <div class="status" id="status" role="status"></div>
+</div>
+
+<div class="drawer-scrim" id="drawer-scrim" hidden></div>
+<aside class="session-drawer" id="session-drawer" aria-label="Sessions" hidden>
+  <header class="drawer-head">
+    <span class="drawer-title">Sessions</span>
+    <button class="drawer-close" id="drawer-close" type="button" aria-label="Close sessions">×</button>
+  </header>
+  <div class="sort-row">
+    <span class="sort-label">sort</span>
+    <button class="sort" id="sort-name" type="button"><span>name</span><span class="dir"><span data-dir="asc">↑</span><span data-dir="desc">↓</span></span></button>
+    <button class="sort" id="sort-visited" type="button"><span>last visited</span><span class="dir"><span data-dir="asc">↑</span><span data-dir="desc">↓</span></span></button>
+  </div>
+  <div class="session-list" id="drawer-list"></div>
+  <footer class="drawer-foot">
+    <span class="drawer-account" id="drawer-user-name"></span>
+    <span class="drawer-foot-actions">
+      <button class="drawer-guide" id="drawer-guide" type="button">Guide</button>
+      <button class="drawer-sign-out" id="drawer-sign-out" type="button">Sign out</button>
+    </span>
+  </footer>
+</aside>
+
+<div class="guide-scrim" id="guide-scrim" hidden></div>
+<section class="guide-dialog" id="guide-dialog" role="dialog" aria-modal="true" aria-label="User guide" hidden>
+  <button class="guide-close" id="guide-close" type="button" aria-label="Close guide">×</button>
+  <div class="guide-body" id="guide-body"></div>
+</section>
+
+<script type="module" src="src/mobile/app.js"></script>
 </body>
 </html>
