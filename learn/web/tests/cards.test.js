@@ -221,6 +221,44 @@ test("C draft restore fills letters and moves the caret after them", () => {
   assert.deepEqual(empty, { letters: {}, caret: 0 });
 });
 
+test("C typing the full answer with a space completes and round-trips a draft", () => {
+  const layout = constructLayout(CONSTRUCT_CARD);
+  let state = { letters: {}, caret: 0 };
+  for (const char of Array.from(FULL_ANSWER)) {
+    const result = applyConstructKey(layout, state, char);
+    assert.equal(result.handled, true);
+    state = result.state;
+  }
+  assert.equal(constructComplete(layout, state.letters), true);
+  assert.equal(state.caret, 20);
+  assert.equal(constructAnswer(layout, state.letters), FULL_ANSWER);
+  const model = constructViewModel(layout, {
+    letters: state.letters,
+    caret: state.caret,
+    feedback: null,
+    firstAttempt: null,
+    checkable: true,
+  });
+  assert.equal(model.complete, true);
+
+  /* Leaving the card saves this answer as the Worker draft; returning
+   * restores the letters and the caret and must keep Check enabled. */
+  const draft = constructAnswer(layout, state.letters);
+  const restored = restoreConstructState(layout, draft);
+  assert.deepEqual(restored.letters, state.letters);
+  assert.equal(restored.caret, 20);
+  assert.equal(
+    constructViewModel(layout, {
+      letters: restored.letters,
+      caret: restored.caret,
+      feedback: null,
+      firstAttempt: null,
+      checkable: true,
+    }).complete,
+    true,
+  );
+});
+
 test("C key handling skips hints, edits slots and submits on Enter", () => {
   const layout = constructLayout(CONSTRUCT_CARD);
   let state = { letters: {}, caret: 0 };
@@ -236,6 +274,12 @@ test("C key handling skips hints, edits slots and submits on Enter", () => {
 
   state = applyConstructKey(layout, state, " ").state;
   assert.equal(state.letters[2], undefined);
+  assert.equal(state.caret, 2);
+
+  /* A space typed at a hinted slot must not skip past the hint. */
+  const atHint = applyConstructKey(layout, { letters: {}, caret: 4 }, " ");
+  assert.equal(atHint.state.caret, 4);
+  assert.deepEqual(atHint.state.letters, {});
 
   step = applyConstructKey(layout, state, "Backspace");
   assert.equal(step.state.letters[1], undefined);
@@ -282,6 +326,17 @@ test("C view model covers live, retry, correct, near miss and wrong", () => {
   assert.equal(live.top.present, false);
   assert.equal(live.bottom.present, false);
   assert.equal(live.status, null);
+  assert.equal(live.complete, false);
+  assert.equal(
+    constructViewModel(layout, {
+      letters,
+      caret: 20,
+      feedback: null,
+      firstAttempt: null,
+      checkable: true,
+    }).complete,
+    true,
+  );
 
   const retry = constructViewModel(layout, {
     letters: {},

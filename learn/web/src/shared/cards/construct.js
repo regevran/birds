@@ -179,13 +179,18 @@ export function applyConstructKey(layout, { letters, caret }, key) {
   if (key.length !== 1) {
     return { state: next, handled: false, action: null };
   }
+  /* Whitespace is ignored everywhere, including at a hinted slot, so typing
+   * a space between the genus and epithet never skips over a hint. */
+  if (/\s/.test(key)) {
+    return { state: next, handled: true, action: null };
+  }
   const slot = layout.flat[next.caret];
   if (!slot) {
     return { state: next, handled: true, action: null };
   }
   if (slot.hint) {
     next.caret = Math.min(layout.flat.length, next.caret + 1);
-  } else if (!/\s/.test(key)) {
+  } else {
     next.letters[slot.index] = key;
     next.caret = Math.min(layout.flat.length, next.caret + 1);
   }
@@ -343,6 +348,7 @@ export function constructViewModel(
     retry,
     final,
     active,
+    complete: constructComplete(layout, letters),
     status,
     statusCorrect,
     top,
